@@ -203,7 +203,8 @@ again at every sync.
 
 **Unit.** Also in **Configure**: m³ (a Smc counted as a m³, the default) or kWh, Smc × the calorific value (PCS) of
 your bill, often 10.7 kWh/Smc, to compare gas and electricity in the Energy dashboard. Changing it rewrites the gas
-statistics; prices and costs stay per Smc.
+statistics; prices and costs stay per Smc. In the Energy dashboard all the gas sources should have the same unit:
+choose kWh only if the others are in kWh too, or if this is the only one.
 
 **Price.** In **Configure**: no price or a single price in euro per Smc. Costs are added as for electricity; for a
 gas supply the costs *per kWh* are per Smc.

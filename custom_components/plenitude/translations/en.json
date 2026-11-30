@@ -77,7 +77,7 @@
           "gas_pcs": "Calorific value (PCS)"
         },
         "data_description": {
-          "gas_unit": "m³: a Smc counted as a m³. kWh: Smc × the calorific value, to compare gas and electricity in the Energy dashboard. Changing it rewrites the gas statistics; prices and costs stay per Smc.",
+          "gas_unit": "m³: a Smc counted as a m³. kWh: Smc × the calorific value, to compare gas and electricity in the Energy dashboard. Changing it rewrites the gas statistics; prices and costs stay per Smc. In the Energy dashboard all the gas sources should have the same unit.",
           "gas_pcs": "kWh per Smc, only for kWh: the \"PCS\" of your bill (often 0.03852 GJ/Smc = 10.7 kWh/Smc)."
         }
       },

@@ -202,7 +202,8 @@ riscritto. Gli ultimi tre mesi vengono richiesti di nuovo a ogni aggiornamento.
 
 **Unità.** Sempre in **Configura**: m³ (un Smc vale un m³, il default) o kWh, Smc × il potere calorifico (PCS) della
 tua bolletta, spesso 10,7 kWh/Smc, per confrontare gas e luce nella dashboard Energia. Se la cambi, le statistiche del
-gas vengono riscritte; prezzi e costi restano per Smc.
+gas vengono riscritte; prezzi e costi restano per Smc. Nella dashboard Energia tutte le fonti gas dovrebbero avere la
+stessa unità: scegli i kWh solo se anche le altre sono in kWh, o se questa è l'unica.
 
 **Prezzo.** In **Configura**: nessun prezzo o un prezzo unico in euro per Smc. I costi si aggiungono come per la luce;
 per una fornitura gas i costi *per kWh* sono per Smc.

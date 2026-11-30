@@ -77,7 +77,7 @@
           "gas_pcs": "Potere calorifico (PCS)"
         },
         "data_description": {
-          "gas_unit": "m³: un Smc vale un m³. kWh: Smc × il potere calorifico, per confrontare gas e luce nella dashboard Energia. Se la cambi, le statistiche del gas vengono riscritte; prezzi e costi restano per Smc.",
+          "gas_unit": "m³: un Smc vale un m³. kWh: Smc × il potere calorifico, per confrontare gas e luce nella dashboard Energia. Se la cambi, le statistiche del gas vengono riscritte; prezzi e costi restano per Smc. Nella dashboard Energia tutte le fonti gas dovrebbero avere la stessa unità.",
           "gas_pcs": "kWh per Smc, solo per i kWh: il \"PCS\" della tua bolletta (spesso 0,03852 GJ/Smc = 10,7 kWh/Smc)."
         }
       },
