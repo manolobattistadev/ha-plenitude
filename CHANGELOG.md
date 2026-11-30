@@ -20,6 +20,9 @@ All notable changes to this project are listed here. The format follows
 - **Event `plenitude_new_data`** when a sync brings newer data: a new day for electricity, a new month for gas, with its
   consumption, unit and cost, for automations (for example a notification when the gas reading arrives). Not fired by
   the first import, nor again after a restart: the last data announced is kept in the storage of the entry.
+- **Readings of the gas meter.** New sensors of a gas supply: *Meter reading* (the index, with its day and who read it)
+  and *Day of the meter reading*, plus the binary sensor *Self-reading open*, on while the customer area accepts a
+  self-reading. Read from `storico-letture` at every sync; a failure keeps the last values and does not fail the sync.
 
 ### Fixed
 - Gas: a value of the current month (a self-reading, for example) was spread over all the days of the month, future
