@@ -419,3 +419,17 @@ test("gas: the total only, in m³, and its cost at the price of a Smc", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(values.values)), [1.32, null, 2.64]);
   assert.deepEqual(JSON.parse(JSON.stringify(statisticIds(entry))), ["gas_consumo"]);
 });
+
+test("gas in kWh: the cost is the kWh divided by the PCS, times the price of a Smc", () => {
+  const entry = {
+    commodity: "gas",
+    gas_factor: 10,
+    statistics: { consumo: "gas_consumo", f1: null, f2: null, f3: null, costo: "gas_costo" },
+    prices: { f1: 1.2, f2: 1.2, f3: 1.2 },
+    hour_prices: { f1: 1.2, f2: 1.2, f3: 1.2 },
+    categories: [],
+    costs: [],
+  };
+  const [cost] = seriesValues(buildSeries(entry, "total", "eur", "it"), { gas_consumo: [100] }, 1);
+  assert.ok(Math.abs(cost.values[0] - 12) < 1e-9); // 100 kWh = 10 Smc
+});

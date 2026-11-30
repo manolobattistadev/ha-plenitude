@@ -200,6 +200,10 @@ altrimenti il valore del mese diviso in parti uguali sui suoi giorni, così ogni
 vista giornaliera non ha un picco il primo del mese. Un mese letto più tardi, o con alcuni giorni veri, viene
 riscritto. Gli ultimi tre mesi vengono richiesti di nuovo a ogni aggiornamento.
 
+**Unità.** Sempre in **Configura**: m³ (un Smc vale un m³, il default) o kWh, Smc × il potere calorifico (PCS) della
+tua bolletta, spesso 10,7 kWh/Smc, per confrontare gas e luce nella dashboard Energia. Se la cambi, le statistiche del
+gas vengono riscritte; prezzi e costi restano per Smc.
+
 **Prezzo.** In **Configura**: nessun prezzo o un prezzo unico in euro per Smc. I costi si aggiungono come per la luce;
 per una fornitura gas i costi *per kWh* sono per Smc.
 

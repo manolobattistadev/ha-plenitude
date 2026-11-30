@@ -201,6 +201,10 @@ value of the month spread evenly over its days, so that every month has its righ
 spike on the first day. A month read later, or with some real days, is rewritten. The last three months are checked
 again at every sync.
 
+**Unit.** Also in **Configure**: m³ (a Smc counted as a m³, the default) or kWh, Smc × the calorific value (PCS) of
+your bill, often 10.7 kWh/Smc, to compare gas and electricity in the Energy dashboard. Changing it rewrites the gas
+statistics; prices and costs stay per Smc.
+
 **Price.** In **Configure**: no price or a single price in euro per Smc. Costs are added as for electricity; for a
 gas supply the costs *per kWh* are per Smc.
 

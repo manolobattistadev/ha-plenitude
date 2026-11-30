@@ -72,7 +72,13 @@
         "title": "Prezzo del gas",
         "description": "Plenitude non espone il prezzo dell'offerta: indicalo tu per avere anche il costo. Se lo cambi, il costo di tutto lo storico viene ricalcolato. Gli altri costi (quote fisse, oneri per Smc, IVA) si aggiungono con **Aggiungi costo** nella pagina dell'integrazione: per una fornitura gas i costi \"per kWh\" sono per Smc.",
         "data": {
-          "price_mode": "Tipo di prezzo"
+          "price_mode": "Tipo di prezzo",
+          "gas_unit": "Unità del consumo",
+          "gas_pcs": "Potere calorifico (PCS)"
+        },
+        "data_description": {
+          "gas_unit": "m³: un Smc vale un m³. kWh: Smc × il potere calorifico, per confrontare gas e luce nella dashboard Energia. Se la cambi, le statistiche del gas vengono riscritte; prezzi e costi restano per Smc.",
+          "gas_pcs": "kWh per Smc, solo per i kWh: il \"PCS\" della tua bolletta (spesso 0,03852 GJ/Smc = 10,7 kWh/Smc)."
         }
       },
       "gas_price": {
@@ -87,7 +93,8 @@
       }
     },
     "error": {
-      "invalid_price": "Inserisci un prezzo tra 0 e 10 euro, con la virgola o il punto per i decimali (al massimo 6), senza separatori delle migliaia."
+      "invalid_price": "Inserisci un prezzo tra 0 e 10 euro, con la virgola o il punto per i decimali (al massimo 6), senza separatori delle migliaia.",
+      "invalid_pcs": "Inserisci un potere calorifico tra 8 e 13 kWh/Smc, con la virgola o il punto per i decimali."
     }
   },
   "selector": {
@@ -107,6 +114,12 @@
         "per_kw_monthly": "€/kW al mese",
         "per_kwh": "Per kWh (per Smc per il gas)",
         "percent": "Percentuale (per esempio IVA)"
+      }
+    },
+    "gas_unit": {
+      "options": {
+        "m3": "m³ (Smc)",
+        "kwh": "kWh (Smc × PCS)"
       }
     }
   },

@@ -255,10 +255,15 @@ const daysInYear = (y) => (new Date(y, 1, 29).getMonth() === 1 ? 366 : 365);
 // the costs per kWh and for the percentages).
 /** A gas supply: one value per day in m³, a single price per Smc, no bands and no categories. */
 const isGas = (entry) => entry?.commodity === "gas";
-/** Formatter of the consumption of a supply: kWh, or m³ for gas. */
-const quantityFormat = (entry, f) => (isGas(entry) ? f.m3 : f.kwh);
-/** Label of the unit of the consumption (the "kwh" unit of the cards is m³ for gas). */
-const quantityUnit = (entry) => (isGas(entry) ? "m3" : "kwh");
+/** kWh per Smc of the gas consumption statistic: the PCS when it is in kWh, 1 when it is in m³. */
+const gasFactor = (entry) => (isGas(entry) && Number(entry.gas_factor) > 0 ? Number(entry.gas_factor) : 1);
+const gasInM3 = (entry) => isGas(entry) && gasFactor(entry) === 1;
+/** Formatter of the consumption of a supply: kWh, or m³ for gas in m³. */
+const quantityFormat = (entry, f) => (gasInM3(entry) ? f.m3 : f.kwh);
+/** Label of the unit of the consumption (the "kwh" unit of the cards is m³ for gas in m³). */
+const quantityUnit = (entry) => (gasInM3(entry) ? "m3" : "kwh");
+/** Smc of a gas consumption read from the statistic (in m³ or kWh): prices and costs are per Smc. */
+const gasSmc = (entry, quantity) => quantity / gasFactor(entry);
 const yearlyOf = (cost) => (cost.yearly === null || cost.yearly === undefined ? null : Number(cost.yearly));
 const periodicCosts = (entry) => (entry.costs || []).filter((c) => yearlyOf(c) !== null);
 const perKwhCosts = (entry) => (entry.costs || []).filter((c) => c.kind === "per_kwh");
@@ -279,7 +284,7 @@ const bandHourPrice = (entry, band) =>
  * volume times the price of a Smc (the same for every band). */
 const costParts = (entry) =>
   isGas(entry)
-    ? [{ id: entry.statistics.consumo, factor: bandHourPrice(entry, "f1") }]
+    ? [{ id: entry.statistics.consumo, factor: bandHourPrice(entry, "f1") / gasFactor(entry) }]
     : ["f1", "f2", "f3"].map((band) => ({ id: entry.statistics[band], factor: bandHourPrice(entry, band) }));
 /** What the percentages add to a cost: 1 + their sum, 1 for the costs excluded from them. */
 const percentFactor = (entry, cost) => (cost.exempt ? 1 : 1 + percentRate(entry));
@@ -1361,7 +1366,7 @@ class PlenitudeBillingCard extends PlenitudeBase {
         return text;
       };
       const fixedOf = (items, withPercent) => billingFixed(entry, period, this._config.months, items, withPercent);
-      const rows = costBreakdown(entry, usageEur, kwh, fixedOf).map((r) =>
+      const rows = costBreakdown(entry, usageEur, gas ? gasSmc(entry, kwh) : kwh, fixedOf).map((r) =>
         r.cost ? [r.cost.name, kind(r.cost), r.value] : [tr(lang, gas ? "gas_cost" : "energy_cost"), null, r.value],
       );
       const line = ([name, kindText, value]) =>

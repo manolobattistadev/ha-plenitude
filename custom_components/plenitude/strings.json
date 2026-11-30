@@ -72,7 +72,13 @@
         "title": "Gas price",
         "description": "Plenitude does not expose the price of the offer: enter it to get the cost too. If you change it, the cost of the whole history is recomputed. Other costs (fixed fees, charges per Smc, VAT) are added with **Add cost** in the integration page: for a gas supply the costs \"per kWh\" are per Smc.",
         "data": {
-          "price_mode": "Price type"
+          "price_mode": "Price type",
+          "gas_unit": "Unit of the consumption",
+          "gas_pcs": "Calorific value (PCS)"
+        },
+        "data_description": {
+          "gas_unit": "m³: a Smc counted as a m³. kWh: Smc × the calorific value, to compare gas and electricity in the Energy dashboard. Changing it rewrites the gas statistics; prices and costs stay per Smc.",
+          "gas_pcs": "kWh per Smc, only for kWh: the \"PCS\" of your bill (often 0.03852 GJ/Smc = 10.7 kWh/Smc)."
         }
       },
       "gas_price": {
@@ -87,7 +93,8 @@
       }
     },
     "error": {
-      "invalid_price": "Enter a price between 0 and 10 euro, with a comma or a point for the decimals (at most 6), without thousands separators."
+      "invalid_price": "Enter a price between 0 and 10 euro, with a comma or a point for the decimals (at most 6), without thousands separators.",
+      "invalid_pcs": "Enter a calorific value between 8 and 13 kWh/Smc, with a comma or a point for the decimals."
     }
   },
   "selector": {
@@ -107,6 +114,12 @@
         "per_kw_monthly": "Per kW per month",
         "per_kwh": "Per kWh (per Smc for gas)",
         "percent": "Percentage (VAT, for example)"
+      }
+    },
+    "gas_unit": {
+      "options": {
+        "m3": "m³ (Smc)",
+        "kwh": "kWh (Smc × PCS)"
       }
     }
   },

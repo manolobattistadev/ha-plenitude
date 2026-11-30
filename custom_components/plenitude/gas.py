@@ -28,10 +28,10 @@ from functools import partial
 
 from homeassistant.components.recorder.models import StatisticData, StatisticMeanType, StatisticMetaData
 from homeassistant.components.recorder.statistics import async_add_external_statistics
-from homeassistant.const import UnitOfVolume
+from homeassistant.const import UnitOfEnergy, UnitOfVolume
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
-from homeassistant.util.unit_conversion import VolumeConverter
+from homeassistant.util.unit_conversion import EnergyConverter, VolumeConverter
 
 from .api import ROME, GasYear, PlenitudeBadRequest, Supply, safe_error
 from .bands import F1
@@ -40,6 +40,7 @@ from .const import (
     DOMAIN,
     GAS_HISTORY_YEARS,
     GAS_RECHECK_MONTHS,
+    gas_factor,
     supply_key,
 )
 from .coordinator import CURRENCY, PlenitudeCoordinator, PlenitudeData, _midnight_utc
@@ -126,6 +127,11 @@ class GasCoordinator(PlenitudeCoordinator):
         return supply.is_gas and bool(supply.pdr) and supply_key(supply.pdr or "") == wanted
 
     @property
+    def gas_factor(self) -> float:
+        """kWh per Smc of the consumption statistic: the PCS when it is in kWh, 1 in m³."""
+        return gas_factor(self.config_entry.options)
+
+    @property
     def smc_price(self) -> float:
         """EUR per Smc as in the cost statistic: price, costs per Smc and percentages (no bands for gas)."""
         return hour_price(F1, self.config_entry.options, self.cost_items)
@@ -134,6 +140,8 @@ class GasCoordinator(PlenitudeCoordinator):
         lang = self.language
         if statistic_id == self.cost_id:
             label, unit, unit_class = text(lang, "cost"), CURRENCY, None
+        elif self.gas_factor != 1.0:
+            label, unit, unit_class = text(lang, "energy"), UnitOfEnergy.KILO_WATT_HOUR, EnergyConverter.UNIT_CLASS
         else:
             label, unit, unit_class = text(lang, "energy"), UnitOfVolume.CUBIC_METERS, VolumeConverter.UNIT_CLASS
         return StatisticMetaData(
@@ -237,11 +245,15 @@ class GasCoordinator(PlenitudeCoordinator):
         digest = hashlib.sha256(
             json.dumps([[d.isoformat(), round(v, 6)] for d, v in sorted(series.items())]).encode()
         ).hexdigest()[:16]
-        written = f"{digest}|{signature}"
+        factor = self.gas_factor
+        written = f"{digest}|{signature}|{factor}"
         if self._state.get("gas_written") == written:
             return
         first = min(series) if series else None
         previous_first = self._state.get("first_day")
+        if self._state.get("gas_factor", 1.0) != factor:
+            # Other unit (m³ or kWh) or other PCS: the old rows and their unit go.
+            self._clear([self.energy_id])
         if not series or (previous_first and first and first.isoformat() != previous_first):
             # Rows before the new first day would keep sums that do not follow the new ones.
             self._clear([self.energy_id, self.cost_id])
@@ -255,7 +267,7 @@ class GasCoordinator(PlenitudeCoordinator):
             for day, value in sorted(series.items()):
                 # The sums add up the rounded values: a spread month has many periodic decimals.
                 moment = _midnight_utc(day)
-                volume, money = round(value, 6), round(value * price, 6)
+                volume, money = round(value * factor, 6), round(value * price, 6)
                 total, total_cost = total + volume, total_cost + money
                 energy.append(StatisticData(start=moment, state=volume, sum=round(total, 6)))
                 cost.append(StatisticData(start=moment, state=money, sum=round(total_cost, 6)))
@@ -268,6 +280,7 @@ class GasCoordinator(PlenitudeCoordinator):
             self._state.pop("first_day", None)
             _LOGGER.info("Plenitude gas: no consumption data available yet")
         self._state["gas_written"] = written
+        self._state["gas_factor"] = factor
         self._state["price_signature"] = signature
         await self._written()
 
@@ -283,7 +296,7 @@ class GasCoordinator(PlenitudeCoordinator):
             last_day_kwh=round(series[last_day], 3),
             last_day_cost=round(series[last_day] * self.smc_price, 2) if self.has_cost else None,
             last_month=date(*month, 1),
-            last_month_volume=round(volume, 3),
+            last_month_volume=round(volume * self.gas_factor, 3),  # in the unit of the statistics
             last_month_cost=round(volume * self.smc_price, 2) if self.has_cost else None,
         )
 
