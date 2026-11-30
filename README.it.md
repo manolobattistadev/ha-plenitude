@@ -46,6 +46,7 @@ Un'integrazione di Home Assistant che porta in Home Assistant i consumi di luce 
 - [Installazione](#installazione)
 - [Configurazione](#configurazione)
 - [Cosa ottieni](#cosa-ottieni)
+- [Automazioni](#automazioni)
 - [Card](#card)
 - [Come funziona](#come-funziona)
 - [Lingue](#lingue)
@@ -217,6 +218,27 @@ dei costi, *Costo gas dell'ultimo mese*.
 **Card.** Entrambe le card mostrano anche il gas, scegliendo la voce del gas nelle loro impostazioni: il volume in m³ e
 il costo, senza ore, fasce né categorie (la vista del giorno ha un valore al giorno). La bolletta in corso parte dal
 periodo degli ultimi dati, perché il gas arriva circa un mese dopo.
+
+## Automazioni
+Quando un aggiornamento porta dati più recenti l'integrazione lancia l'evento `plenitude_new_data`: per la luce quando
+arriva un giorno nuovo, per il gas quando viene letto un mese nuovo. Non lo lancia il primo import, né di nuovo dopo un
+riavvio. Dati dell'evento: `entry_id`, `title`, `commodity` (`luce` o `gas`), `last_day`, per il gas `last_month`
+(`AAAA-MM`), `consumption` con la sua `unit` (kWh, o m³ per il gas: del giorno per la luce, del mese per il gas) e
+`cost` (`null` senza prezzi né costi).
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: plenitude_new_data
+    event_data:
+      commodity: gas
+actions:
+  - action: notify.notify
+    data:
+      message: >-
+        Gas {{ trigger.event.data.last_month }}: {{ trigger.event.data.consumption }}
+        {{ trigger.event.data.unit }}
+```
 
 ## Card
 L'integrazione porta con sé due card e le carica da sola in ogni dashboard: non vanno installate né aggiunte alle

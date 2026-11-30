@@ -17,6 +17,9 @@ All notable changes to this project are listed here. The format follows
   a gas supply starts from the billing period of its last data, since gas comes about a month late. `plenitude/info`
   now lists the gas entries too, with `commodity`, no band statistics and no categories. The test harness has a
   synthetic gas supply.
+- **Event `plenitude_new_data`** when a sync brings newer data: a new day for electricity, a new month for gas, with its
+  consumption, unit and cost, for automations (for example a notification when the gas reading arrives). Not fired by
+  the first import, nor again after a restart: the last data announced is kept in the storage of the entry.
 
 ### Fixed
 - Gas: a value of the current month (a self-reading, for example) was spread over all the days of the month, future
