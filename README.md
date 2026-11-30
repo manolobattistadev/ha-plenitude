@@ -210,7 +210,9 @@ costs, *Gas cost of the last month*.
 **Energy dashboard.** **Settings → Dashboards → Energy → Gas consumption → Add gas source**, statistic *Plenitude gas
 consumption* (*Plenitude gas consumo* on an Italian server), and its cost statistic as total costs.
 
-The cards show electricity only.
+**Cards.** Both cards show gas too, choosing the gas entry in their settings: the volume in m³ and the cost, without
+hours, bands or categories (the day view has one value per day). The current bill starts from the period of the last
+data, since gas comes about a month late.
 
 ## Cards
 The integration ships two cards and loads them on every dashboard by itself. You do not need to install them or
@@ -372,7 +374,7 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
   estimated readings that the integration cannot know.
 - Gas comes month by month: the days of a month without daily readings are an even split of its value, not a
   measure.
-- The cards show electricity only; gas is in the Energy dashboard and in its sensors.
+- Gas in the cards: no hours, bands or categories, and the days of a month without daily readings are an even split.
 
 ## Development
 See [CONTRIBUTING.md](CONTRIBUTING.md): structure of the code, tests on the minimum and latest Home Assistant, the

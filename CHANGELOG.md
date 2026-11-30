@@ -6,6 +6,13 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Gas in the cards.** Both cards accept a gas entry: volume in m³ and cost (volume × price per Smc, with the costs and
+  the percentages), without bands or categories; the day view says that gas has one value per day. The current bill of
+  a gas supply starts from the billing period of its last data, since gas comes about a month late. `plenitude/info`
+  now lists the gas entries too, with `commodity`, no band statistics and no categories. The test harness has a
+  synthetic gas supply.
+
 ### Fixed
 - Gas: a value of the current month (a self-reading, for example) was spread over all the days of the month, future
   days included. The current month is now spread only once it is over; until then only its real days before today

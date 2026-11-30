@@ -209,7 +209,9 @@ dei costi, *Costo gas dell'ultimo mese*.
 **Dashboard Energia.** **Impostazioni → Dashboard → Energia → Consumo di gas → Aggiungi fonte di gas**, statistica
 *Plenitude gas consumo*, e la sua statistica del costo come costi totali.
 
-Le card mostrano solo la luce.
+**Card.** Entrambe le card mostrano anche il gas, scegliendo la voce del gas nelle loro impostazioni: il volume in m³ e
+il costo, senza ore, fasce né categorie (la vista del giorno ha un valore al giorno). La bolletta in corso parte dal
+periodo degli ultimi dati, perché il gas arriva circa un mese dopo.
 
 ## Card
 L'integrazione porta con sé due card e le carica da sola in ogni dashboard: non vanno installate né aggiunte alle
@@ -373,7 +375,8 @@ Per segnalare una vulnerabilità vedi [SECURITY.md](SECURITY.md).
   conguagli e letture stimate che l'integrazione non può conoscere.
 - Il gas arriva mese per mese: i giorni di un mese senza letture giornaliere sono una divisione in parti uguali del
   suo valore, non una misura.
-- Le card mostrano solo la luce; il gas è nella dashboard Energia e nei suoi sensori.
+- Il gas nelle card: niente ore, fasce né categorie, e i giorni di un mese senza letture giornaliere sono una divisione
+  in parti uguali.
 
 ## Sviluppo
 Vedi [CONTRIBUTING.md](CONTRIBUTING.md) (in inglese): struttura del codice, test sulla versione minima e

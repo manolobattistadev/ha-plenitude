@@ -316,13 +316,19 @@ async def test_gas_without_data(recorder_mock, hass: HomeAssistant, freezer, gas
     assert gas_sensor(hass, "costo_ultimo_mese") is None
 
 
-async def test_the_cards_do_not_see_gas(recorder_mock, hass: HomeAssistant, freezer, gas_portal: GasPortal) -> None:
+async def test_the_cards_see_gas(recorder_mock, hass: HomeAssistant, freezer, gas_portal: GasPortal) -> None:
+    """Gas in the cards: its volume and cost, a single price per Smc, no bands and no categories."""
     freezer.move_to(datetime(2026, 11, 26, 12, tzinfo=ROME))
     gas_portal.months = {(2026, 10): 31.0}
-    await setup_gas(hass, {PRICE_MODE: "none"})
+    await setup_gas(hass, {PRICE_MODE: "single", "price": 1.2})
     connection = MagicMock()
     ws_info(hass, connection, {"id": 1, "type": f"{DOMAIN}/info"})
-    connection.send_result.assert_called_once_with(1, {"entries": []})
+    [info] = connection.send_result.call_args.args[1]["entries"]
+    assert info["commodity"] == COMMODITY_GAS
+    assert info["statistics"] == {"consumo": VOLUME, "f1": None, "f2": None, "f3": None, "costo": COST}
+    assert info["categories"] == []
+    assert info["hour_prices"] == {"f1": 1.2, "f2": 1.2, "f3": 1.2}
+    assert info["first_day"] == "2026-10-01" and info["last_day"] == "2026-10-31"
 
 
 def supplies() -> list[Supply]:

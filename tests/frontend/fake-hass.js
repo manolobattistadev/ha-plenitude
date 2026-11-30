@@ -42,7 +42,24 @@ function kwh(t) {
   const day = 0.7 + 0.6 * ((Math.sin(n * 12.9898) * 43758.5453) % 1 + 1) % 1;
   return shape * season * noise * day;
 }
+// Gas: one value per day at local midnight, a synthetic month (more in winter) spread evenly over its days, as the
+// integration writes it; a single price per Smc with VAT.
+const G = "plenitude:gas_demo";
+const GAS_PRICE = 1.1;
+const GAS_HOUR_PRICES = { f1: GAS_PRICE * VAT, f2: GAS_PRICE * VAT, f3: GAS_PRICE * VAT };
+const GAS_LAST_DAY = "2026-10-31";
+const GAS_LAST = new Date(2026, 10, 1).getTime();
+function gasDay(t) {
+  const d = new Date(t);
+  if (t < FIRST || t >= GAS_LAST || d.getHours() !== 0) return null;
+  const month = 15 + 120 * Math.max(0, Math.cos(((d.getMonth() + 0.5) / 12) * 2 * Math.PI)); // Smc of the month
+  return month / new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+}
 function valueOf(id, t) {
+  if (id.startsWith(G)) {
+    const v = gasDay(t);
+    return v === null ? null : id.endsWith("_costo") ? v * GAS_HOUR_PRICES.f1 : v;
+  }
   if (t < FIRST || t >= LAST) return null;
   const key = id.slice(P.length + 1);
   const v = kwh(t);
@@ -90,6 +107,12 @@ function makeHass(dark, lang = "it") {
           hour_prices: HOUR_PRICES, costs: COSTS, currency: "EUR",
           statistics: { consumo: P + "_consumo", f1: P + "_f1", f2: P + "_f2", f3: P + "_f3", costo: P + "_costo" },
           categories: CATS.map((c, i) => ({ key: c, name: NAMES[i], statistic_id: P + "_cat_" + c })),
+        }, {
+          entry_id: "gas", title: "Plenitude gas", commodity: "gas", version: "harness", first_day: "2026-01-04", last_day: GAS_LAST_DAY,
+          price_mode: "single", prices: { f1: GAS_PRICE, f2: GAS_PRICE, f3: GAS_PRICE }, hour_prices: GAS_HOUR_PRICES,
+          costs: COSTS.filter((c) => c.kind === "monthly" || c.kind === "percent"), currency: "EUR",
+          statistics: { consumo: G + "_consumo", f1: null, f2: null, f3: null, costo: G + "_costo" },
+          categories: [],
         }] };
       }
       if (msg.type === "recorder/statistics_during_period") {
