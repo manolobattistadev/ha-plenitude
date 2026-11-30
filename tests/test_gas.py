@@ -334,7 +334,7 @@ def supplies() -> list[Supply]:
 
 async def test_config_flow_offers_gas(hass: HomeAssistant) -> None:
     with (
-        patch("custom_components.plenitude.config_flow._usable_supplies", AsyncMock(return_value=supplies())),
+        patch("custom_components.plenitude.config_flow._usable_supplies", AsyncMock(return_value=(supplies(), []))),
         patch("custom_components.plenitude.async_setup_entry", AsyncMock(return_value=True)),
     ):
         result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})

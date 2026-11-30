@@ -96,7 +96,8 @@ Marketplace prende in carico HACS e i repository aggiunti, Eni Plenitude compres
 1. Vai in **Impostazioni → Dispositivi e servizi → Aggiungi integrazione** e cerca **Eni Plenitude**.
 2. Inserisci email e password dell'area clienti.
 3. Se nell'account ci sono più forniture (luce o gas), scegli quella da importare. Per importarne un'altra, per
-   esempio il gas dopo la luce, aggiungi di nuovo l'integrazione.
+   esempio il gas dopo la luce, aggiungi di nuovo l'integrazione. Una fornitura senza analisi dei consumi (per esempio
+   un gas nuovo prima della prima lettura) non viene proposta: il flusso la elenca con il motivo.
 
 Il primo import parte subito, in background: legge lo storico all'indietro da ieri, tre giorni alla volta, finché
 trova un mese senza dati (al massimo tre anni). Le ultime due settimane compaiono in pochi secondi; il resto dello

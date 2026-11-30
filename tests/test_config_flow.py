@@ -32,9 +32,10 @@ def no_setup():
         yield
 
 
-def login_returns(value=None, error=None):
+def login_returns(value=None, error=None, skipped=()):
     return patch(
-        "custom_components.plenitude.config_flow._usable_supplies", AsyncMock(return_value=value, side_effect=error)
+        "custom_components.plenitude.config_flow._usable_supplies",
+        AsyncMock(return_value=(value, list(skipped)), side_effect=error),
     )
 
 
@@ -301,7 +302,7 @@ async def test_the_throw_away_login_is_closed(hass: HomeAssistant, refused: bool
             with pytest.raises(PlenitudeSessionExpired):
                 await _usable_supplies(hass, "test@example.com", "secret")
         else:
-            assert len(await _usable_supplies(hass, "test@example.com", "secret")) == 1
+            assert len((await _usable_supplies(hass, "test@example.com", "secret"))[0]) == 1
     assert (portal.logins, portal.logouts) == (1, 1)
 
 
@@ -322,8 +323,57 @@ async def test_no_usable_supply_is_described_without_codes(hass: HomeAssistant) 
     logger.addHandler(handler)
     try:
         with patch("custom_components.plenitude.config_flow.PlenitudeClient", return_value=client):
-            assert await _usable_supplies(hass, "test@example.com", "secret") == []
+            usable, skipped = await _usable_supplies(hass, "test@example.com", "secret")
+            assert usable == [] and len(skipped) == 1
     finally:
         logger.removeHandler(handler)
     assert any("supplies of the account: GAS (ATTIVO, RETAIL, analysis no)" in m for m in messages)
     assert not any("99999999999999" in m for m in messages)
+
+
+# Supplies skipped because they have no consumption analysis (issue #6).
+PDR = "99999999999999"  # fake
+NEW_GAS = Supply(kind="GAS", pod=None, pdr=PDR, analysis=True, address="Via di prova 1")
+NO_ANALYSIS_GAS = Supply(kind="GAS", pod=None, pdr=PDR, analysis=False, address="Via di prova 1")
+
+
+async def test_single_supply_with_a_skipped_one_shows_why(hass: HomeAssistant) -> None:
+    """First "Add integration": the choice is shown also for one supply, with the reason of the missing one."""
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    with login_returns([supply(POD)], skipped=[NEW_GAS]):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], CREDENTIALS)
+    assert result["type"] is FlowResultType.FORM and result["step_id"] == "supply"
+    skipped = result["description_placeholders"]["skipped"]
+    assert "Plenitude gas: Via di prova 1 (PDR …9999)" in skipped
+    assert "try again after the first reading" in skipped
+    assert PDR not in skipped
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_SUPPLY: supply_key(POD)})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_the_others_configured_and_skipped(hass: HomeAssistant) -> None:
+    """Second "Add integration": not "already configured", but why the gas supply is not offered."""
+    MockConfigEntry(domain=DOMAIN, unique_id=supply_key(POD), data={}).add_to_hass(hass)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    with login_returns([supply(POD)], skipped=[NEW_GAS]):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], CREDENTIALS)
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "supplies_not_ready"
+    assert "PDR …9999" in result["description_placeholders"]["skipped"]
+
+
+async def test_only_skipped_supplies(hass: HomeAssistant) -> None:
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    with login_returns([], skipped=[NO_ANALYSIS_GAS]):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], CREDENTIALS)
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "supplies_not_ready"}
+    assert "no consumption analysis in the customer area" in result["description_placeholders"]["skipped"]
+
+
+async def test_reasons_in_italian(hass: HomeAssistant) -> None:
+    hass.config.language = "it"
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    with login_returns([], skipped=[NEW_GAS]):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], CREDENTIALS)
+    assert "riprova dopo la prima lettura" in result["description_placeholders"]["skipped"]

@@ -96,7 +96,8 @@ Marketplace takes over HACS and the repositories added to it, Eni Plenitude incl
 1. Go to **Settings → Devices & services → Add integration** and search for **Eni Plenitude**.
 2. Enter the email and password of the customer area.
 3. If the account has more than one supply (electricity or gas), choose the one to import. To import another one,
-   for example the gas after the electricity, add the integration again.
+   for example the gas after the electricity, add the integration again. A supply without the consumption analysis
+   (for example a new gas supply before its first reading) is not offered: the flow lists it with the reason.
 
 The first import starts right away, in the background: it reads the history going back from yesterday, three days
 at a time, until it finds a month without data (at most three years). The last two weeks appear in a few seconds;
