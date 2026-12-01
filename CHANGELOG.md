@@ -13,6 +13,12 @@ All notable changes to this project are listed here. The format follows
   now lists the gas entries too, with `commodity`, no band statistics and no categories. The test harness has a
   synthetic gas supply.
 
+### Changed
+- Configuration: the supplies that are not offered (no consumption analysis, for example a new gas supply without a
+  reading yet) are listed with the reason ([#6](https://github.com/paoloaq/ha-plenitude/issues/6)). With one of them
+  the choice of the supply is shown also for a single supply; when the others are configured the flow says so instead
+  of "already configured"; when none is usable, a dedicated error lists them.
+
 ### Fixed
 - Gas: a value of the current month (a self-reading, for example) was spread over all the days of the month, future
   days included. The current month is now spread only once it is over; until then only its real days before today

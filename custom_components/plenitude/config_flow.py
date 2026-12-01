@@ -106,8 +106,9 @@ def _amount_schema(kind: str, gas: bool = False) -> vol.Schema:
     return vol.Schema(fields)
 
 
-async def _usable_supplies(hass: HomeAssistant, email: str, password: str) -> list[Supply]:
-    """Log in with a throw-away session and return the supplies with the consumption analysis."""
+async def _usable_supplies(hass: HomeAssistant, email: str, password: str) -> tuple[list[Supply], list[Supply]]:
+    """Log in with a throw-away session and return the supplies with the consumption analysis, and those without it
+    (skipped: the flow tells the user why they are not offered)."""
     session = async_create_clientsession(hass, auto_cleanup=False, cookie_jar=aiohttp.CookieJar())
     try:
         client = PlenitudeClient(session)
@@ -122,14 +123,20 @@ async def _usable_supplies(hass: HomeAssistant, email: str, password: str) -> li
     finally:
         session.detach()  # the connector is shared with Home Assistant: detach, do not close
     usable = [s for s in supplies if s.code and s.contract_id and s.house_id]
-    if not usable:
+    skipped = [s for s in supplies if s.code and s not in usable]
+    if skipped:
         # What the account has, without its codes: enough for a bug report.
         _LOGGER.warning(
-            "Plenitude %s: no supply with the consumption analysis; supplies of the account: %s",
+            "Plenitude %s: %s; supplies of the account: %s",
             INTEGRATION_VERSION,
+            "supplies without the consumption analysis skipped"
+            if usable
+            else "no supply with the consumption analysis",
             ", ".join(s.summary() for s in supplies) or "none",
         )
-    return usable
+    elif not usable:
+        _LOGGER.warning("Plenitude %s: the account has no supply", INTEGRATION_VERSION)
+    return usable, skipped
 
 
 def _commodity(supply: Supply) -> str:
@@ -142,12 +149,26 @@ def _label(supply: Supply, lang: str) -> str:
     return f"{name}: {supply.address} ({code})" if supply.address else f"{name} ({code})"
 
 
+def _skipped_text(skipped: list[Supply], lang: str) -> str:
+    """The supplies not offered and why, one per line, empty without them. Only a list entry without the analysis
+    (``flagMidori`` false) says why; the others may be new supplies waiting for a reading or skipped for other reasons
+    (no entry in the energy profile, an error of the portal), so their text says what is seen, not what will happen."""
+    if not skipped:
+        return ""
+    lines = [text(lang, "skipped")] + [
+        f"- {_label(s, lang)}: {text(lang, 'skipped_no_analysis' if s.analysis is False else 'skipped_not_yet')}"
+        for s in skipped
+    ]
+    return "\n\n" + "\n".join(lines)
+
+
 class PlenitudeConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     def __init__(self) -> None:
         self._credentials: dict[str, str] = {}
         self._supplies: list[Supply] = []
+        self._skipped: list[Supply] = []
 
     @staticmethod
     @callback
@@ -160,8 +181,9 @@ class PlenitudeConfigFlow(ConfigFlow, domain=DOMAIN):
         return {COST_SUBENTRY: CostSubentryFlow}
 
     async def _check(self, email: str, password: str) -> tuple[list[Supply], str | None]:
+        self._skipped = []  # not those of an earlier attempt
         try:
-            supplies = await _usable_supplies(self.hass, email, password)
+            supplies, self._skipped = await _usable_supplies(self.hass, email, password)
         except PlenitudeAuthError as err:
             _LOGGER.warning("Plenitude %s: login refused by Plenitude: %s", INTEGRATION_VERSION, safe_error(err))
             return [], "invalid_auth"
@@ -181,7 +203,9 @@ class PlenitudeConfigFlow(ConfigFlow, domain=DOMAIN):
         except Exception:
             _LOGGER.exception("Plenitude %s: unexpected error during the login", INTEGRATION_VERSION)
             return [], "unknown"
-        return supplies, None if supplies else "no_supplies"
+        if not supplies:
+            return [], "supplies_not_ready" if self._skipped else "no_supplies"
+        return supplies, None
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
@@ -192,13 +216,15 @@ class PlenitudeConfigFlow(ConfigFlow, domain=DOMAIN):
             else:
                 self._credentials = {CONF_EMAIL: user_input[CONF_EMAIL], CONF_PASSWORD: user_input[CONF_PASSWORD]}
                 self._supplies = supplies
-                if len(supplies) == 1:
+                if len(supplies) == 1 and not self._skipped:
                     return await self._create(supplies[0], multiple=False)
+                # With skipped supplies the choice is shown also for a single one: it says why the others are missing.
                 return await self.async_step_supply()
         return self.async_show_form(
             step_id="user",
             data_schema=self.add_suggested_values_to_schema(CREDENTIALS_SCHEMA, user_input),
             errors=errors,
+            description_placeholders={"skipped": _skipped_text(self._skipped, self.hass.config.language)},
         )
 
     async def async_step_supply(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -212,10 +238,15 @@ class PlenitudeConfigFlow(ConfigFlow, domain=DOMAIN):
             for s in self._supplies
             if supply_key(s.code) not in configured
         ]
+        skipped = _skipped_text(self._skipped, lang)
         if not options:
+            if skipped:
+                # The others are configured: say that the missing ones exist, instead of "already configured".
+                return self.async_abort(reason="supplies_not_ready", description_placeholders={"skipped": skipped})
             return self.async_abort(reason="already_configured")
         return self.async_show_form(
             step_id="supply",
+            description_placeholders={"skipped": skipped},
             data_schema=vol.Schema(
                 {
                     vol.Required(CONF_SUPPLY): SelectSelector(
@@ -264,7 +295,11 @@ class PlenitudeConfigFlow(ConfigFlow, domain=DOMAIN):
                     )
                 }
             ),
-            description_placeholders={"email": entry.data[CONF_EMAIL]},
+            # "skipped" for the error supplies_not_ready, when the supply of the entry is no longer usable.
+            description_placeholders={
+                "email": entry.data[CONF_EMAIL],
+                "skipped": _skipped_text(self._skipped, self.hass.config.language),
+            },
             errors=errors,
         )
 

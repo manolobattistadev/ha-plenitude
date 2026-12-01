@@ -15,7 +15,7 @@
       },
       "supply": {
         "title": "Fornitura",
-        "description": "Nell'account ci sono più forniture con l'analisi dei consumi (luce o gas): scegli quella da importare. Per le altre aggiungi di nuovo l'integrazione.",
+        "description": "Scegli la fornitura da importare (luce o gas). Per le altre aggiungi di nuovo l'integrazione.{skipped}",
         "data": {
           "supply": "Fornitura"
         }
@@ -34,11 +34,13 @@
       "no_supplies": "Nell'account non c'è una fornitura luce o gas con l'analisi dei consumi.",
       "supply_missing": "La fornitura configurata non è più in questo account.",
       "unknown": "Errore inatteso: vedi il log di Home Assistant.",
-      "portal_refused": "Plenitude ha accettato il login, ma l'area clienti rifiuta i dati del conto. Controlla che l'area clienti funzioni da un browser, poi riprova più tardi. Se succede ancora, accendi il log di debug (vedi il README) e apri una segnalazione."
+      "portal_refused": "Plenitude ha accettato il login, ma l'area clienti rifiuta i dati del conto. Controlla che l'area clienti funzioni da un browser, poi riprova più tardi. Se succede ancora, accendi il log di debug (vedi il README) e apri una segnalazione.",
+      "supplies_not_ready": "Per ora nessuna fornitura dell'account si può importare.{skipped}"
     },
     "abort": {
       "already_configured": "Questa fornitura è già configurata.",
-      "reauth_successful": "Accesso rinnovato."
+      "reauth_successful": "Accesso rinnovato.",
+      "supplies_not_ready": "Le forniture dell'account che si possono importare sono già configurate.{skipped}"
     }
   },
   "options": {
