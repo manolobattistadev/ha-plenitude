@@ -282,7 +282,8 @@ months: 2                  # 2 = bimestre, 1 = mese
 I periodi si ripetono ogni `months` mesi da `start_date`. Se la data di inizio è il 31, i mesi più corti finiscono
 all'ultimo giorno.
 
-Entrambe accettano anche `title` ed `entry` (la voce di configurazione, quando hai più forniture).
+Entrambe accettano anche `title` ed `entry` (la voce di configurazione, quando hai più forniture). Senza `entry`
+mostrano la prima voce della luce.
 
 ## Come funziona
 - **Sessione.** Al primo accesso l'integrazione chiede a Plenitude una sessione di 30 giorni. La sessione

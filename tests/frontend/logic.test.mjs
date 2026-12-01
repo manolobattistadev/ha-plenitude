@@ -419,3 +419,14 @@ test("gas: the total only, in m³, and its cost at the price of a Smc", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(values.values)), [1.32, null, 2.64]);
   assert.deepEqual(JSON.parse(JSON.stringify(statisticIds(entry))), ["gas_consumo"]);
 });
+
+test("a card without an entry shows the first electricity entry, also after a gas one", () => {
+  const pickEntry = vm.runInContext("pickEntry", sandbox);
+  const gas = { entry_id: "gas", commodity: "gas" };
+  const power = { entry_id: "power", commodity: "luce" };
+  assert.equal(pickEntry({ entries: [gas, power] }, undefined), power);
+  assert.equal(pickEntry({ entries: [gas, power] }, "gas"), gas);
+  assert.equal(pickEntry({ entries: [gas, power] }, "removed"), power);
+  assert.equal(pickEntry({ entries: [gas] }, undefined), gas); // a gas-only account
+  assert.equal(pickEntry({ entries: [] }, undefined), null);
+});

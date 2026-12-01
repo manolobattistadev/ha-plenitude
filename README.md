@@ -284,7 +284,8 @@ months: 2                  # 2 = two-month periods, 1 = monthly periods
 Billing periods repeat every `months` months from `start_date`. If the start date is the 31st, shorter months
 end on their last day.
 
-Both cards also accept `title` and `entry` (the configuration entry, when you have more than one supply).
+Both cards also accept `title` and `entry` (the configuration entry, when you have more than one supply). Without
+`entry` they show the first electricity entry.
 
 ## How it works
 - **Session.** At the first login the integration asks Plenitude for a 30-day session. The customer area session

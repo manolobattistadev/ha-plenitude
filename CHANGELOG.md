@@ -10,8 +10,9 @@ All notable changes to this project are listed here. The format follows
 - **Gas in the cards.** Both cards accept a gas entry: volume in m³ and cost (volume × price per Smc, with the costs and
   the percentages), without bands or categories; the day view says that gas has one value per day. The current bill of
   a gas supply starts from the billing period of its last data, since gas comes about a month late. `plenitude/info`
-  now lists the gas entries too, with `commodity`, no band statistics and no categories. The test harness has a
-  synthetic gas supply.
+  now lists the gas entries too, with `commodity`, no band statistics and no categories; a card without `entry` keeps
+  showing the first electricity entry, also when a gas entry was created before it. The test harness has a synthetic
+  gas supply.
 
 ### Changed
 - Configuration: the supplies that are not offered (no consumption analysis, for example a new gas supply without a
