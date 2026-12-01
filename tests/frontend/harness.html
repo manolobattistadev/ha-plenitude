@@ -45,6 +45,7 @@
 <section class="theme light" id="light"><h1>Tema chiaro</h1></section>
 <section class="theme dark" id="dark"><h1>Tema scuro</h1></section>
 <section class="theme light" id="english"><h1>English (user profile language)</h1></section>
+<section class="theme light" id="gas"><h1>Gas</h1></section>
 <script>
   const configs = [
     { type: "plenitude-consumption-card", period: "month", view: "bands" },
@@ -59,10 +60,17 @@
     { type: "plenitude-consumption-card", period: "month", view: "categories" },
     { type: "plenitude-billing-card", start_date: "2026-11-01", months: "2" },
   ];
+  const gas = [
+    { type: "plenitude-consumption-card", entry: "gas", period: "year", view: "bands", unit: "eur" },
+    { type: "plenitude-consumption-card", entry: "gas", period: "month", view: "total" },
+    { type: "plenitude-billing-card", entry: "gas", start_date: "2026-09-01", months: "2" },
+    { type: "plenitude-consumption-card", entry: "gas", period: "day", view: "total" },
+  ];
   for (const [section, dark, lang, list] of [
     ["light", false, "it", configs],
     ["dark", true, "it", configs.slice(0, 2)],
     ["english", false, "en", english],
+    ["gas", false, "it", gas],
   ]) {
     const hass = makeHass(dark, lang);
     for (const config of list) {
