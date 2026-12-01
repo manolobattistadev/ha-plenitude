@@ -23,7 +23,7 @@ TEXTS = {
         "gas_title": "Plenitude gas",
         "gas_model": "Fornitura gas",
         "skipped": "Non disponibili:",
-        "skipped_not_yet": "ancora senza consumi nell'area clienti, riprova dopo la prima lettura",
+        "skipped_not_yet": "l'area clienti non ne fornisce ancora i consumi",
         "skipped_no_analysis": "senza analisi dei consumi nell'area clienti",
     },
     ENGLISH: {
@@ -36,7 +36,7 @@ TEXTS = {
         "gas_title": "Plenitude gas",
         "gas_model": "Gas supply",
         "skipped": "Not available:",
-        "skipped_not_yet": "no consumption in the customer area yet, try again after the first reading",
+        "skipped_not_yet": "the customer area does not give its consumption yet",
         "skipped_no_analysis": "no consumption analysis in the customer area",
     },
 }

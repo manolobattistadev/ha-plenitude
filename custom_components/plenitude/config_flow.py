@@ -150,8 +150,9 @@ def _label(supply: Supply, lang: str) -> str:
 
 
 def _skipped_text(skipped: list[Supply], lang: str) -> str:
-    """The supplies not offered and why, one per line: a new supply gets its analysis after the first reading; one
-    whose list entry says it has no analysis (``flagMidori`` false) does not get it by waiting. Empty without them."""
+    """The supplies not offered and why, one per line, empty without them. Only a list entry without the analysis
+    (``flagMidori`` false) says why; the others may be new supplies waiting for a reading or skipped for other reasons
+    (no entry in the energy profile, an error of the portal), so their text says what is seen, not what will happen."""
     if not skipped:
         return ""
     lines = [text(lang, "skipped")] + [
@@ -294,7 +295,11 @@ class PlenitudeConfigFlow(ConfigFlow, domain=DOMAIN):
                     )
                 }
             ),
-            description_placeholders={"email": entry.data[CONF_EMAIL]},
+            # "skipped" for the error supplies_not_ready, when the supply of the entry is no longer usable.
+            description_placeholders={
+                "email": entry.data[CONF_EMAIL],
+                "skipped": _skipped_text(self._skipped, self.hass.config.language),
+            },
             errors=errors,
         )
 
