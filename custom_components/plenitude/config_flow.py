@@ -33,7 +33,21 @@ from homeassistant.helpers.selector import (
 
 from .api import PlenitudeAuthError, PlenitudeClient, PlenitudeError, PlenitudeSessionExpired, Supply, safe_error
 from .bands import PRICE_FIELDS, PRICE_MODE, PRICE_MODES, PRICE_NONE, PRICE_SINGLE
-from .const import COMMODITY_GAS, COMMODITY_POWER, CONF_COMMODITY, CONF_SUPPLY, DOMAIN, supply_key
+from .const import (
+    COMMODITY_GAS,
+    COMMODITY_POWER,
+    CONF_COMMODITY,
+    CONF_SUPPLY,
+    DOMAIN,
+    GAS_PCS,
+    GAS_PCS_DEFAULT,
+    GAS_PCS_RANGE,
+    GAS_UNIT,
+    GAS_UNIT_KWH,
+    GAS_UNIT_M3,
+    GAS_UNITS,
+    supply_key,
+)
 from .const import VERSION as INTEGRATION_VERSION
 from .coordinator import PlenitudeConfigEntry, commodity
 from .costs import (
@@ -310,31 +324,48 @@ class PlenitudeOptionsFlow(OptionsFlowWithReload):
 
     def __init__(self) -> None:
         self._mode = PRICE_NONE
+        # Gas: unit of the statistics (m³ or kWh) and PCS, chosen with the kind of price and kept with the prices.
+        self._unit: dict[str, Any] = {}
 
     @property
     def _gas(self) -> bool:
         return commodity(self.config_entry) == COMMODITY_GAS
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
         if user_input is not None:
-            self._mode = user_input[PRICE_MODE]
-            if self._mode == PRICE_NONE:
-                return self.async_create_entry(data={PRICE_MODE: PRICE_NONE})
-            return await (self.async_step_gas_price() if self._gas else self.async_step_prices())
+            if self._gas:
+                self._unit = {GAS_UNIT: user_input.get(GAS_UNIT, GAS_UNIT_M3)}
+                if self._unit[GAS_UNIT] == GAS_UNIT_KWH:
+                    pcs, error = parse_number(user_input.get(GAS_PCS) or GAS_PCS_DEFAULT, *GAS_PCS_RANGE)
+                    if pcs is None or error:
+                        errors[GAS_PCS] = "invalid_pcs"
+                    else:
+                        self._unit[GAS_PCS] = pcs
+            if not errors:
+                self._mode = user_input[PRICE_MODE]
+                if self._mode == PRICE_NONE:
+                    return self.async_create_entry(data={PRICE_MODE: PRICE_NONE, **self._unit})
+                return await (self.async_step_gas_price() if self._gas else self.async_step_prices())
         modes = GAS_PRICE_MODES if self._gas else PRICE_MODES
+        current = self.config_entry.options
+        fields: dict[Any, Any] = {
+            vol.Required(PRICE_MODE, default=current.get(PRICE_MODE, PRICE_NONE)): SelectSelector(
+                SelectSelectorConfig(options=list(modes), mode=SelectSelectorMode.LIST, translation_key=PRICE_MODE)
+            )
+        }
+        if not self._gas:
+            return self.async_show_form(step_id="init", data_schema=vol.Schema(fields))
+        fields[vol.Required(GAS_UNIT, default=current.get(GAS_UNIT, GAS_UNIT_M3))] = SelectSelector(
+            SelectSelectorConfig(options=list(GAS_UNITS), mode=SelectSelectorMode.LIST, translation_key=GAS_UNIT)
+        )
+        fields[vol.Optional(GAS_PCS)] = TextSelector(TextSelectorConfig(suffix="kWh/Smc"))
+        lang = self.hass.config.language
+        known = user_input or {GAS_PCS: format_number(current.get(GAS_PCS, GAS_PCS_DEFAULT), lang)}
         return self.async_show_form(
-            step_id="gas" if self._gas else "init",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(
-                        PRICE_MODE, default=self.config_entry.options.get(PRICE_MODE, PRICE_NONE)
-                    ): SelectSelector(
-                        SelectSelectorConfig(
-                            options=list(modes), mode=SelectSelectorMode.LIST, translation_key=PRICE_MODE
-                        )
-                    )
-                }
-            ),
+            step_id="gas",
+            data_schema=self.add_suggested_values_to_schema(vol.Schema(fields), known),
+            errors=errors,
         )
 
     async def async_step_gas(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -357,7 +388,7 @@ class PlenitudeOptionsFlow(OptionsFlowWithReload):
                 else:
                     prices[field] = price
             if not errors:
-                return self.async_create_entry(data={PRICE_MODE: self._mode, **prices})
+                return self.async_create_entry(data={PRICE_MODE: self._mode, **prices, **self._unit})
         current = self.config_entry.options
         selector = GAS_PRICE_SELECTOR if self._gas else PRICE_SELECTOR
         schema = vol.Schema({vol.Required(field): selector for field in fields})

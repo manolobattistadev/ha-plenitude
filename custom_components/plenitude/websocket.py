@@ -14,7 +14,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 
 from .bands import BANDS, PRICE_MODE, PRICE_NONE, price_of
-from .const import CATEGORY_ORDER, COMMODITY_GAS, DOMAIN, STAT_COST, STAT_ENERGY
+from .const import CATEGORY_ORDER, COMMODITY_GAS, DOMAIN, STAT_COST, STAT_ENERGY, gas_factor
 from .coordinator import CURRENCY, PlenitudeCoordinator
 from .costs import hour_price
 
@@ -28,6 +28,8 @@ def entry_info(entry_id: str, title: str, coordinator: PlenitudeCoordinator) -> 
         "title": title,
         # Gas: one value per day in m³ and a single price per Smc (the same for every band): no bands, no categories.
         "commodity": coordinator.commodity,
+        # Gas: kWh per Smc of the consumption statistic (the PCS when it is in kWh, 1 in m³); prices stay per Smc.
+        "gas_factor": gas_factor(options) if gas else None,
         # Changes when statistics are written: the cards keep what they read until it changes.
         "version": coordinator.data_version,
         "first_day": coordinator.first_day.isoformat() if coordinator.first_day else None,

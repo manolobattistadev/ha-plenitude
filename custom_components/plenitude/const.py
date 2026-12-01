@@ -69,6 +69,23 @@ def supply_key(pod: str) -> str:
 # arrives late or is corrected; at most GAS_HISTORY_YEARS years of history on the first import.
 GAS_RECHECK_MONTHS = 3
 GAS_HISTORY_YEARS = 3
+# Gas statistics in m³ (a Smc counted as a m³, the default) or in kWh: Smc x the gross calorific value (PCS) of the
+# bill, in kWh per Smc. The prices and the costs stay per Smc.
+GAS_UNIT = "gas_unit"
+GAS_UNIT_M3 = "m3"
+GAS_UNIT_KWH = "kwh"
+GAS_UNITS = (GAS_UNIT_M3, GAS_UNIT_KWH)
+GAS_PCS = "gas_pcs"
+# kWh per Smc: 0.03852 GJ/Smc, the reference value of the ARERA tariff tables; the PCS of a bill depends on its area.
+GAS_PCS_DEFAULT = 10.7
+GAS_PCS_RANGE = (8.0, 13.0)
+
+
+def gas_factor(options) -> float:
+    """kWh per Smc of the gas statistics: the PCS when they are in kWh, 1 when they are in m³."""
+    if options.get(GAS_UNIT, GAS_UNIT_M3) != GAS_UNIT_KWH:
+        return 1.0
+    return float(options.get(GAS_PCS) or GAS_PCS_DEFAULT)
 
 
 def statistic_prefix(key: str, commodity: str = COMMODITY_POWER) -> str:
