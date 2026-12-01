@@ -10,13 +10,18 @@ All notable changes to this project are listed here. The format follows
 - **Gas in kWh.** The options of a gas supply have the unit of the consumption: m³ (default, as before) or kWh, Smc ×
   the calorific value (PCS, kWh/Smc, suggested 10.7). The statistic, the sensor of the last month and the cards follow
   the unit; prices and costs stay per Smc. Changing the unit or the PCS rewrites the gas consumption statistic.
-
-### Added
 - **Gas in the cards.** Both cards accept a gas entry: volume in m³ and cost (volume × price per Smc, with the costs and
   the percentages), without bands or categories; the day view says that gas has one value per day. The current bill of
   a gas supply starts from the billing period of its last data, since gas comes about a month late. `plenitude/info`
-  now lists the gas entries too, with `commodity`, no band statistics and no categories. The test harness has a
-  synthetic gas supply.
+  now lists the gas entries too, with `commodity`, no band statistics and no categories; a card without `entry` keeps
+  showing the first electricity entry, also when a gas entry was created before it. The test harness has a synthetic
+  gas supply.
+
+### Changed
+- Configuration: the supplies that are not offered (no consumption analysis, for example a new gas supply without a
+  reading yet) are listed with the reason ([#6](https://github.com/paoloaq/ha-plenitude/issues/6)). With one of them
+  the choice of the supply is shown also for a single supply; when the others are configured the flow says so instead
+  of "already configured"; when none is usable, a dedicated error lists them.
 
 ### Fixed
 - Gas: a value of the current month (a self-reading, for example) was spread over all the days of the month, future

@@ -96,7 +96,8 @@ Marketplace prende in carico HACS e i repository aggiunti, Eni Plenitude compres
 1. Vai in **Impostazioni → Dispositivi e servizi → Aggiungi integrazione** e cerca **Eni Plenitude**.
 2. Inserisci email e password dell'area clienti.
 3. Se nell'account ci sono più forniture (luce o gas), scegli quella da importare. Per importarne un'altra, per
-   esempio il gas dopo la luce, aggiungi di nuovo l'integrazione.
+   esempio il gas dopo la luce, aggiungi di nuovo l'integrazione. Una fornitura senza analisi dei consumi (per esempio
+   un gas nuovo prima della prima lettura) non viene proposta: il flusso la elenca con il motivo.
 
 Il primo import parte subito, in background: legge lo storico all'indietro da ieri, tre giorni alla volta, finché
 trova un mese senza dati (al massimo tre anni). Le ultime due settimane compaiono in pochi secondi; il resto dello
@@ -214,6 +215,16 @@ dei costi, *Costo gas dell'ultimo mese*.
 **Dashboard Energia.** **Impostazioni → Dashboard → Energia → Consumo di gas → Aggiungi fonte di gas**, statistica
 *Plenitude gas consumo*, e la sua statistica del costo come costi totali.
 
+Gli screenshot qui sotto mostrano consumi sintetici, con un prezzo unico e costi per Smc. La vista dell'anno ha una
+barra per mese; il mese in corso resta vuoto finché non viene letto. Nella vista di un mese i giorni hanno la stessa
+altezza: sono il valore del mese diviso in parti uguali, non letture giornaliere.
+
+| Chiaro | Scuro |
+|---|---|
+| ![Dashboard Energia, sezione gas: una barra per ogni mese dell'anno, tema chiaro](https://raw.githubusercontent.com/paoloaq/ha-plenitude/main/docs/images/gas-energy-months-light-it.png) | ![Dashboard Energia, sezione gas: una barra per ogni mese dell'anno, tema scuro](https://raw.githubusercontent.com/paoloaq/ha-plenitude/main/docs/images/gas-energy-months-dark-it.png) |
+| ![Dashboard Energia, sezione gas: i giorni di gennaio, il mese diviso in parti uguali, tema chiaro](https://raw.githubusercontent.com/paoloaq/ha-plenitude/main/docs/images/gas-energy-days-light-it.png) | ![Dashboard Energia, sezione gas: i giorni di gennaio, il mese diviso in parti uguali, tema scuro](https://raw.githubusercontent.com/paoloaq/ha-plenitude/main/docs/images/gas-energy-days-dark-it.png) |
+| ![Sensori di una voce gas: ultimo mese disponibile, il suo consumo e il suo costo, tema chiaro](https://raw.githubusercontent.com/paoloaq/ha-plenitude/main/docs/images/gas-sensors-light-it.png) | ![Sensori di una voce gas: ultimo mese disponibile, il suo consumo e il suo costo, tema scuro](https://raw.githubusercontent.com/paoloaq/ha-plenitude/main/docs/images/gas-sensors-dark-it.png) |
+
 **Card.** Entrambe le card mostrano anche il gas, scegliendo la voce del gas nelle loro impostazioni: il volume in m³ e
 il costo, senza ore, fasce né categorie (la vista del giorno ha un valore al giorno). La bolletta in corso parte dal
 periodo degli ultimi dati, perché il gas arriva circa un mese dopo.
@@ -276,7 +287,8 @@ months: 2                  # 2 = bimestre, 1 = mese
 I periodi si ripetono ogni `months` mesi da `start_date`. Se la data di inizio è il 31, i mesi più corti finiscono
 all'ultimo giorno.
 
-Entrambe accettano anche `title` ed `entry` (la voce di configurazione, quando hai più forniture).
+Entrambe accettano anche `title` ed `entry` (la voce di configurazione, quando hai più forniture). Senza `entry`
+mostrano la prima voce della luce.
 
 ## Come funziona
 - **Sessione.** Al primo accesso l'integrazione chiede a Plenitude una sessione di 30 giorni. La sessione

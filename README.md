@@ -96,7 +96,8 @@ Marketplace takes over HACS and the repositories added to it, Eni Plenitude incl
 1. Go to **Settings → Devices & services → Add integration** and search for **Eni Plenitude**.
 2. Enter the email and password of the customer area.
 3. If the account has more than one supply (electricity or gas), choose the one to import. To import another one,
-   for example the gas after the electricity, add the integration again.
+   for example the gas after the electricity, add the integration again. A supply without the consumption analysis
+   (for example a new gas supply before its first reading) is not offered: the flow lists it with the reason.
 
 The first import starts right away, in the background: it reads the history going back from yesterday, three days
 at a time, until it finds a month without data (at most three years). The last two weeks appear in a few seconds;
@@ -215,6 +216,16 @@ costs, *Gas cost of the last month*.
 **Energy dashboard.** **Settings → Dashboards → Energy → Gas consumption → Add gas source**, statistic *Plenitude gas
 consumption* (*Plenitude gas consumo* on an Italian server), and its cost statistic as total costs.
 
+The screenshots below show synthetic consumption, with a single price and costs per Smc. The year view has one bar
+per month; the current month stays empty until it is read. In the view of a month the days have the same height:
+they are the value of the month split evenly, not daily readings.
+
+| Light | Dark |
+|---|---|
+| ![Energy dashboard, gas section: one bar per month of the year, light theme](https://raw.githubusercontent.com/paoloaq/ha-plenitude/main/docs/images/gas-energy-months-light-en.png) | ![Energy dashboard, gas section: one bar per month of the year, dark theme](https://raw.githubusercontent.com/paoloaq/ha-plenitude/main/docs/images/gas-energy-months-dark-en.png) |
+| ![Energy dashboard, gas section: the days of January, an even split of the month, light theme](https://raw.githubusercontent.com/paoloaq/ha-plenitude/main/docs/images/gas-energy-days-light-en.png) | ![Energy dashboard, gas section: the days of January, an even split of the month, dark theme](https://raw.githubusercontent.com/paoloaq/ha-plenitude/main/docs/images/gas-energy-days-dark-en.png) |
+| ![Sensors of a gas entry: last month available, its consumption and its cost, light theme](https://raw.githubusercontent.com/paoloaq/ha-plenitude/main/docs/images/gas-sensors-light-en.png) | ![Sensors of a gas entry: last month available, its consumption and its cost, dark theme](https://raw.githubusercontent.com/paoloaq/ha-plenitude/main/docs/images/gas-sensors-dark-en.png) |
+
 **Cards.** Both cards show gas too, choosing the gas entry in their settings: the volume in m³ and the cost, without
 hours, bands or categories (the day view has one value per day). The current bill starts from the period of the last
 data, since gas comes about a month late.
@@ -278,7 +289,8 @@ months: 2                  # 2 = two-month periods, 1 = monthly periods
 Billing periods repeat every `months` months from `start_date`. If the start date is the 31st, shorter months
 end on their last day.
 
-Both cards also accept `title` and `entry` (the configuration entry, when you have more than one supply).
+Both cards also accept `title` and `entry` (the configuration entry, when you have more than one supply). Without
+`entry` they show the first electricity entry.
 
 ## How it works
 - **Session.** At the first login the integration asks Plenitude for a 30-day session. The customer area session

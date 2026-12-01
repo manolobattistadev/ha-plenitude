@@ -433,3 +433,14 @@ test("gas in kWh: the cost is the kWh divided by the PCS, times the price of a S
   const [cost] = seriesValues(buildSeries(entry, "total", "eur", "it"), { gas_consumo: [100] }, 1);
   assert.ok(Math.abs(cost.values[0] - 12) < 1e-9); // 100 kWh = 10 Smc
 });
+
+test("a card without an entry shows the first electricity entry, also after a gas one", () => {
+  const pickEntry = vm.runInContext("pickEntry", sandbox);
+  const gas = { entry_id: "gas", commodity: "gas" };
+  const power = { entry_id: "power", commodity: "luce" };
+  assert.equal(pickEntry({ entries: [gas, power] }, undefined), power);
+  assert.equal(pickEntry({ entries: [gas, power] }, "gas"), gas);
+  assert.equal(pickEntry({ entries: [gas, power] }, "removed"), power);
+  assert.equal(pickEntry({ entries: [gas] }, undefined), gas); // a gas-only account
+  assert.equal(pickEntry({ entries: [] }, undefined), null);
+});

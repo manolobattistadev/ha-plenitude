@@ -15,7 +15,7 @@
       },
       "supply": {
         "title": "Supply",
-        "description": "The account has more than one supply with the consumption analysis (electricity or gas): choose the one to import. Add the integration again for the others.",
+        "description": "Choose the supply to import (electricity or gas). Add the integration again for the others.{skipped}",
         "data": {
           "supply": "Supply"
         }
@@ -34,11 +34,13 @@
       "no_supplies": "The account has no electricity or gas supply with the consumption analysis.",
       "supply_missing": "The configured supply is no longer in this account.",
       "unknown": "Unexpected error: see the Home Assistant log.",
-      "portal_refused": "Plenitude accepted the login, but the customer area refuses the data of the account. Check that the customer area works in a browser, then try again later. If it keeps happening, turn on the debug log (see the README) and open an issue."
+      "portal_refused": "Plenitude accepted the login, but the customer area refuses the data of the account. Check that the customer area works in a browser, then try again later. If it keeps happening, turn on the debug log (see the README) and open an issue.",
+      "supplies_not_ready": "No supply of the account can be imported for now.{skipped}"
     },
     "abort": {
       "already_configured": "This supply is already configured.",
-      "reauth_successful": "Sign-in renewed."
+      "reauth_successful": "Sign-in renewed.",
+      "supplies_not_ready": "The supplies of the account that can be imported are already configured.{skipped}"
     }
   },
   "options": {

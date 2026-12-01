@@ -251,8 +251,6 @@ const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.
 const daysBetween = (a, b) => Math.round((startOfDay(b) - startOfDay(a)) / 86400000);
 const daysInYear = (y) => (new Date(y, 1, 29).getMonth() === 1 ? 366 : 365);
 
-// Euro per year of a periodic cost, as computed by the integration (``yearly``, without the percentages; null for
-// the costs per kWh and for the percentages).
 /** A gas supply: one value per day in m³, a single price per Smc, no bands and no categories. */
 const isGas = (entry) => entry?.commodity === "gas";
 /** kWh per Smc of the gas consumption statistic: the PCS when it is in kWh, 1 when it is in m³. */
@@ -264,6 +262,8 @@ const quantityFormat = (entry, f) => (gasInM3(entry) ? f.m3 : f.kwh);
 const quantityUnit = (entry) => (gasInM3(entry) ? "m3" : "kwh");
 /** Smc of a gas consumption read from the statistic (in m³ or kWh): prices and costs are per Smc. */
 const gasSmc = (entry, quantity) => quantity / gasFactor(entry);
+// Euro per year of a periodic cost, as computed by the integration (``yearly``, without the percentages; null for
+// the costs per kWh and for the percentages).
 const yearlyOf = (cost) => (cost.yearly === null || cost.yearly === undefined ? null : Number(cost.yearly));
 const periodicCosts = (entry) => (entry.costs || []).filter((c) => yearlyOf(c) !== null);
 const perKwhCosts = (entry) => (entry.costs || []).filter((c) => c.kind === "per_kwh");
@@ -441,8 +441,12 @@ async function getInfo(hass, maxAge = INFO_MAX_AGE) {
   return promise;
 }
 
-const pickEntry = (info, entryId) =>
-  (info.entries || []).find((e) => e.entry_id === entryId) || (info.entries || [])[0] || null;
+/** The entry of a card: the configured one. Without it (the cards are added without one) the first electricity entry,
+ * so that a card already on a dashboard does not switch to a gas entry created before; then any. */
+const pickEntry = (info, entryId) => {
+  const entries = info.entries || [];
+  return entries.find((e) => e.entry_id === entryId) || entries.find((e) => !isGas(e)) || entries[0] || null;
+};
 
 /** Every statistic of a supply: what is read for a period serves all the views and units of the cards. */
 function statisticIds(entry) {
