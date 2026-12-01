@@ -76,7 +76,8 @@ GAS_UNIT_M3 = "m3"
 GAS_UNIT_KWH = "kwh"
 GAS_UNITS = (GAS_UNIT_M3, GAS_UNIT_KWH)
 GAS_PCS = "gas_pcs"
-GAS_PCS_DEFAULT = 10.7  # kWh per Smc: 0.03852 GJ/Smc, the conventional value of the Italian bills
+# kWh per Smc: 0.03852 GJ/Smc, the reference value of the ARERA tariff tables; the PCS of a bill depends on its area.
+GAS_PCS_DEFAULT = 10.7
 GAS_PCS_RANGE = (8.0, 13.0)
 
 
