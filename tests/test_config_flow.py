@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import re
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -32,9 +35,10 @@ def no_setup():
         yield
 
 
-def login_returns(value=None, error=None):
+def login_returns(value=None, error=None, skipped=()):
     return patch(
-        "custom_components.plenitude.config_flow._usable_supplies", AsyncMock(return_value=value, side_effect=error)
+        "custom_components.plenitude.config_flow._usable_supplies",
+        AsyncMock(return_value=(value, list(skipped)), side_effect=error),
     )
 
 
@@ -301,7 +305,7 @@ async def test_the_throw_away_login_is_closed(hass: HomeAssistant, refused: bool
             with pytest.raises(PlenitudeSessionExpired):
                 await _usable_supplies(hass, "test@example.com", "secret")
         else:
-            assert len(await _usable_supplies(hass, "test@example.com", "secret")) == 1
+            assert len((await _usable_supplies(hass, "test@example.com", "secret"))[0]) == 1
     assert (portal.logins, portal.logouts) == (1, 1)
 
 
@@ -322,8 +326,126 @@ async def test_no_usable_supply_is_described_without_codes(hass: HomeAssistant) 
     logger.addHandler(handler)
     try:
         with patch("custom_components.plenitude.config_flow.PlenitudeClient", return_value=client):
-            assert await _usable_supplies(hass, "test@example.com", "secret") == []
+            usable, skipped = await _usable_supplies(hass, "test@example.com", "secret")
+            assert usable == [] and len(skipped) == 1
     finally:
         logger.removeHandler(handler)
     assert any("supplies of the account: GAS (ATTIVO, RETAIL, analysis no)" in m for m in messages)
     assert not any("99999999999999" in m for m in messages)
+
+
+# Supplies skipped because they have no consumption analysis (issue #6).
+PDR = "99999999999999"  # fake
+NEW_GAS = Supply(kind="GAS", pod=None, pdr=PDR, analysis=True, address="Via di prova 1")
+NO_ANALYSIS_GAS = Supply(kind="GAS", pod=None, pdr=PDR, analysis=False, address="Via di prova 1")
+
+
+async def test_single_supply_with_a_skipped_one_shows_why(hass: HomeAssistant) -> None:
+    """First "Add integration": the choice is shown also for one supply, with the reason of the missing one."""
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    with login_returns([supply(POD)], skipped=[NEW_GAS]):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], CREDENTIALS)
+    assert result["type"] is FlowResultType.FORM and result["step_id"] == "supply"
+    skipped = result["description_placeholders"]["skipped"]
+    assert "Plenitude gas: Via di prova 1 (PDR …9999)" in skipped
+    assert "the customer area does not give its consumption yet" in skipped
+    assert PDR not in skipped
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_SUPPLY: supply_key(POD)})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_the_others_configured_and_skipped(hass: HomeAssistant) -> None:
+    """Second "Add integration": not "already configured", but why the gas supply is not offered."""
+    MockConfigEntry(domain=DOMAIN, unique_id=supply_key(POD), data={}).add_to_hass(hass)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    with login_returns([supply(POD)], skipped=[NEW_GAS]):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], CREDENTIALS)
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "supplies_not_ready"
+    assert "PDR …9999" in result["description_placeholders"]["skipped"]
+
+
+async def test_only_skipped_supplies(hass: HomeAssistant) -> None:
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    with login_returns([], skipped=[NO_ANALYSIS_GAS]):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], CREDENTIALS)
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "supplies_not_ready"}
+    assert "no consumption analysis in the customer area" in result["description_placeholders"]["skipped"]
+
+
+async def test_reasons_in_italian(hass: HomeAssistant) -> None:
+    hass.config.language = "it"
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    with login_returns([], skipped=[NEW_GAS]):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], CREDENTIALS)
+    assert "l'area clienti non ne fornisce ancora i consumi" in result["description_placeholders"]["skipped"]
+
+
+async def test_reauth_when_the_supply_is_skipped(hass: HomeAssistant) -> None:
+    """Re-authentication when the supply of the entry is no longer usable: the error lists it with the reason."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, unique_id=supply_key(PDR), data={**CREDENTIALS, CONF_SUPPLY: supply_key(PDR)}
+    )
+    entry.add_to_hass(hass)
+    result = await entry.start_reauth_flow(hass)
+    with login_returns([], skipped=[NEW_GAS]):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {"password": "new"})
+    assert result["errors"] == {"base": "supplies_not_ready"}
+    assert "PDR …9999" in result["description_placeholders"]["skipped"]
+    assert entry.data["password"] == "secret"
+
+
+TRANSLATIONS = Path(__file__).parents[1] / "custom_components" / "plenitude" / "translations"
+
+
+def missing_placeholders(result, language: str) -> set[str]:
+    """Placeholders of the texts shown for a result that the flow does not pass: the frontend of Home Assistant
+    shows "Translation error" instead of such a text."""
+    texts = json.loads((TRANSLATIONS / f"{language}.json").read_text(encoding="utf-8"))["config"]
+    if result["type"] is FlowResultType.ABORT:
+        shown = [texts["abort"][result["reason"]]]
+    else:
+        step = texts["step"][result["step_id"]]
+        shown = [step.get("description", "")] + [texts["error"][e] for e in (result["errors"] or {}).values()]
+    needed = {name for t in shown for name in re.findall(r"{(\w+)}", t)}
+    return needed - set(result.get("description_placeholders") or {})
+
+
+@pytest.mark.parametrize("language", ["en", "it"])
+async def test_every_text_has_its_placeholders(hass: HomeAssistant, language: str) -> None:
+    """Every form, error and abort of the flow, with and without skipped supplies, gets the placeholders of its
+    text."""
+    hass.config.language = language
+    results = []
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    results.append(result)
+    for usable, skipped in (([], [NEW_GAS]), ([], []), ([supply(POD)], [NO_ANALYSIS_GAS])):
+        with login_returns(usable, skipped=skipped):
+            result = await hass.config_entries.flow.async_configure(result["flow_id"], CREDENTIALS)
+        results.append(result)  # errors supplies_not_ready and no_supplies, then the choice of the supply
+    entry = MockConfigEntry(
+        domain=DOMAIN, unique_id=supply_key(POD), data={**CREDENTIALS, CONF_SUPPLY: supply_key(POD)}
+    )
+    entry.add_to_hass(hass)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    with login_returns([supply(POD)], skipped=[NEW_GAS]):
+        results.append(await hass.config_entries.flow.async_configure(result["flow_id"], CREDENTIALS))  # abort
+    result = await entry.start_reauth_flow(hass)
+    results.append(result)
+    for usable, skipped in (([], [NEW_GAS]), ([supply(OTHER_POD)], [])):
+        with login_returns(usable, skipped=skipped):
+            result = await hass.config_entries.flow.async_configure(result["flow_id"], {"password": "new"})
+        results.append(result)  # errors supplies_not_ready and supply_missing
+    assert [r.get("errors") or r.get("reason") or r["step_id"] for r in results] == [
+        "user",
+        {"base": "supplies_not_ready"},
+        {"base": "no_supplies"},
+        "supply",
+        "supplies_not_ready",
+        "reauth_confirm",
+        {"base": "supplies_not_ready"},
+        {"base": "supply_missing"},
+    ]
+    for r in results:
+        assert not missing_placeholders(r, language), r
