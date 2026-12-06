@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections import Counter
 from collections.abc import Awaitable, Callable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
@@ -124,6 +125,11 @@ def _midnight_utc(day: date) -> datetime:
 
 def _local_day(moment: datetime) -> date:
     return moment.astimezone(ROME).date()
+
+
+def _day_hours(day: date) -> int:
+    """Hours of a local day: 23 or 25 on the days the clock changes, 24 otherwise."""
+    return (_midnight_utc(day + timedelta(days=1)) - _midnight_utc(day)) // timedelta(hours=1)
 
 
 def session_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
@@ -518,6 +524,7 @@ class PlenitudeCoordinator(DataUpdateCoordinator[PlenitudeData]):
         # ``first_day`` is saved when the whole history is imported: without it, the first import was never
         # completed (the first results of an interrupted one may be in the recorder) and starts again.
         first_import = not last.get(self.energy_id) or not self._state.get("first_day")
+        uncategorized: list[date] = []
         if not first_import:
             # New prices or costs: the cost history is rewritten from the stored consumption at once, before asking
             # the customer area, which may not answer (before 0.5.1 a failed sync left the old cost, or none).
@@ -547,23 +554,30 @@ class PlenitudeCoordinator(DataUpdateCoordinator[PlenitudeData]):
         else:
             last_day = _local_day(dt_util.utc_from_timestamp(last[self.energy_id][0]["start"]))
             check_from = last_day + timedelta(days=1)
-            if self._state.get("gaps_checked") != today.isoformat():
-                # Once a day, also ask again the recent days without data, in case they arrived late.
+            recheck = self._state.get("gaps_checked") != today.isoformat()
+            if recheck:
+                # Once a day, also ask again the recent days without all their data, in case it arrived late.
                 check_from = min(check_from, today - timedelta(days=RECHECK_DAYS))
-            present = await self._stored_states(_midnight_utc(check_from), {self.energy_id})
-            present_days = {_local_day(moment) for moment in present.get(self.energy_id, {})}
-            missing = [day for day in _days(check_from, yesterday) if day not in present_days]
-            if not missing:
+            category_ids = {self.category_id(slug) for slug in CATEGORY_ORDER}
+            present = await self._stored_states(_midnight_utc(check_from), {self.energy_id, *category_ids})
+            hours = Counter(_local_day(moment) for moment in present.get(self.energy_id, {}))
+            # A day is complete with all its hours: a day given in part (provisional data) is asked again.
+            missing = [day for day in _days(check_from, yesterday) if hours[day] < _day_hours(day)]
+            categorized = {_local_day(moment) for sid in category_ids for moment in present.get(sid, {})}
+            if recheck and categorized:
+                # Days with consumption but without the estimated categories, which can come later than the hours.
+                uncategorized = sorted(day for day in hours if day not in categorized)
+            if not missing and not uncategorized:
                 await self._maybe_rebuild_cost()
                 self._state["gaps_checked"] = today.isoformat()
                 await self._save()
                 return await self._summary()
             # Only the missing days: ``_import`` keeps the stored ones in between.
-            window_start = missing[0]
-            days = await self._get_days(missing)
+            window_start = min(missing[:1] + uncategorized[:1])
+            days = await self._get_days(missing) if missing else []
 
         months: list[MonthConsumption] = []
-        if any(day.hours for day in days):  # categories only follow new measured days
+        if any(day.hours for day in days) or uncategorized:  # new measured days, or days still without categories
             months = await self._get_months(sorted({(day.year, day.month) for day in _days(window_start, yesterday)}))
 
         result = await self._import(window_start, days, months, first_import)
@@ -637,8 +651,10 @@ class PlenitudeCoordinator(DataUpdateCoordinator[PlenitudeData]):
         )
         energy: dict[datetime, float] = {}
         fetched_days = set()
+        stored_hours = Counter(_local_day(moment) for moment in stored.get(self.energy_id, {}))
         for day in days:
-            if day.hours:
+            # A new answer replaces the stored hours of its day, unless it has fewer of them.
+            if day.hours and len(day.hours) >= stored_hours[day.day]:
                 fetched_days.add(day.day)
                 for reading in day.hours:
                     energy[reading.start.astimezone(UTC)] = reading.kwh

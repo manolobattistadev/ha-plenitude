@@ -360,7 +360,8 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
   happens, check that the customer area works in a browser, turn on the debug log and open an issue. Once
   configured, the integration signs in again by itself, at most every 15 minutes.
 - **Some days are missing.** The customer area itself sometimes has no data for some days. The integration asks
-  again for the missing days of the last two weeks, once a day.
+  again for the missing or incomplete days of the last two weeks, once a day, and reads again the estimated
+  categories of the days that do not have them yet.
 - **The sensors stay *unknown* after the first configuration.** The first import is still running: the last two
   weeks appear within seconds, the rest in a few minutes (log: *Plenitude: first import, …*).
 - **The cards do not appear** in *Add card*, or a dashboard shows *Custom element doesn't exist:

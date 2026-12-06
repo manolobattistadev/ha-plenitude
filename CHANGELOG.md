@@ -24,6 +24,12 @@ All notable changes to this project are listed here. The format follows
   of "already configured"; when none is usable, a dedicated error lists them.
 
 ### Fixed
+- A day given by the customer area with only some of its hours stayed incomplete for good: the daily check asked
+  again only the days without any hour. Now it asks again the days of the last two weeks that do not have all their
+  hours (23, 24 or 25); a new answer replaces the stored hours of its day unless it has fewer of them.
+- The estimated categories of a day that came after its hours were never imported (the categories were read only
+  with new hours, and written only from the first new day). The daily check now reads again the months of the days
+  of the last two weeks with consumption but without categories, when the supply has categories.
 - Gas: a value of the current month (a self-reading, for example) was spread over all the days of the month, future
   days included. The current month is now spread only once it is over; until then only its real days before today
   are used.
