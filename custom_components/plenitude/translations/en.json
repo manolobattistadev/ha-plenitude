@@ -30,6 +30,7 @@
     },
     "error": {
       "invalid_auth": "Credentials refused by Plenitude (or an additional verification is required).",
+      "too_many_requests": "Plenitude refused the login because of too many attempts in a short time. Wait a few minutes, then try again.",
       "cannot_connect": "Cannot reach the Plenitude customer area (the reason is in the Home Assistant log).",
       "no_supplies": "The account has no electricity or gas supply with the consumption analysis.",
       "supply_missing": "The configured supply is no longer in this account.",
@@ -153,6 +154,9 @@
     },
     "login_failed": {
       "message": "Plenitude login failed ({error}): retrying later."
+    },
+    "login_rate_limited": {
+      "message": "Plenitude refused the login because of too many attempts ({error}): retrying later."
     },
     "analysis_unavailable": {
       "message": "The consumption analysis is not available for the configured supply."

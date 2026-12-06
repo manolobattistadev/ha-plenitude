@@ -71,6 +71,9 @@ async def test_two_supplies(hass: HomeAssistant) -> None:
     ("error", "value", "expected"),
     [
         (PlenitudeAuthError(403042, "Invalid LoginID"), None, "invalid_auth"),
+        (PlenitudeAuthError(206002, "Account Pending Verification"), None, "invalid_auth"),
+        (PlenitudeAuthError(403048, "Rate limit exceeded"), None, "too_many_requests"),
+        (PlenitudeAuthError(500001, "General Server Error"), None, "cannot_connect"),
         (TimeoutError(), None, "cannot_connect"),
         (PlenitudeSessionExpired("/api/contiServices/conti/…/lista-forniture: HTTP 401"), None, "portal_refused"),
         (None, [], "no_supplies"),
