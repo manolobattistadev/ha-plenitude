@@ -309,6 +309,41 @@ async def test_self_reading_of_the_current_month(
     assert gas_sensor(hass, "ultimo_mese").state == "2026-11-01"
 
 
+async def test_a_shorter_series_leaves_no_rows_behind(
+    recorder_mock, hass: HomeAssistant, freezer, gas_portal: GasPortal
+) -> None:
+    """Days that are no longer in the series (real days the daily view no longer gives, a reading withdrawn) do not
+    stay in the statistics with their old values and sums."""
+    freezer.move_to(datetime(2026, 11, 26, 12, tzinfo=ROME))
+    gas_portal.months = {(2026, 10): 31.0}
+    gas_portal.gas_days = {date(2026, 11, 1): 2.0, date(2026, 11, 2): 3.0}  # real days of the current month
+    entry = await setup_gas(hass, {PRICE_MODE: "single", "price": 1.2})
+    assert len(await rows(hass, VOLUME)) == 33
+
+    gas_portal.gas_days = {}  # the daily view no longer gives them
+    freezer.move_to(datetime(2026, 11, 27, 12, tzinfo=ROME))
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    for statistic_id, total in ((VOLUME, 31.0), (COST, 31.0 * 1.2)):
+        data = await rows(hass, statistic_id)
+        assert len(data) == 31 and data[-1]["start"] == datetime(2026, 10, 31, tzinfo=ROME).timestamp()
+        assert data[-1]["sum"] == pytest.approx(total)
+
+    # November is read on 3 December, then the reading is withdrawn (the month is 0 again, as before a reading).
+    gas_portal.months[(2026, 11)] = 30.0
+    freezer.move_to(datetime(2026, 12, 3, 12, tzinfo=ROME))
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert len(await rows(hass, VOLUME)) == 61
+    gas_portal.months[(2026, 11)] = 0.0
+    freezer.move_to(datetime(2026, 12, 4, 12, tzinfo=ROME))
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    volume = await rows(hass, VOLUME)
+    assert len(volume) == 31 and volume[-1]["sum"] == pytest.approx(31.0)
+    assert gas_sensor(hass, "ultimo_mese").state == "2026-10-01"
+
+
 async def test_gas_without_data(recorder_mock, hass: HomeAssistant, freezer, gas_portal: GasPortal) -> None:
     freezer.move_to(datetime(2026, 11, 26, 12, tzinfo=ROME))
     await setup_gas(hass, {PRICE_MODE: "none"})
