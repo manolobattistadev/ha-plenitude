@@ -355,6 +355,9 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 - **"Plenitude refused the login".** The password changed, or Plenitude asks for an additional verification. Sign
   in to the customer area with a browser, then open the request to sign in again in **Settings → Devices &
   services** and enter the password.
+- **"Too many attempts".** Plenitude limits the logins made in a short time (Gigya error 403048): it is not a wrong
+  password, and entering it again does not help. Wait a few minutes and try again; once configured, the integration
+  tries again by itself.
 - **"The customer area refuses the data of the account".** Update to 0.3.5 or later: with Home Assistant
   2026.9 earlier versions lost the session cookies (see [docs/protocol.md](docs/protocol.md)). If it still
   happens, check that the customer area works in a browser, turn on the debug log and open an issue. Once

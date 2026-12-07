@@ -24,6 +24,11 @@ All notable changes to this project are listed here. The format follows
   of "already configured"; when none is usable, a dedicated error lists them.
 
 ### Fixed
+- Login: Gigya's rate limit (error 403048, too many requests) started the re-authentication and was shown as refused
+  credentials, so entering the password again made it worse. It is now a temporary error: the configuration says to
+  wait a few minutes, a configured entry tries again later without asking for the password. An account pending
+  registration or verification (206xxx) now asks the user instead of signing in with the password at every update;
+  in the configuration, server errors (5xxxxx) show *cannot reach the customer area* instead of *credentials refused*.
 - Gas: when the series got shorter (real days of the current month that the daily view no longer gives, a reading
   withdrawn), the rows after its new last day stayed in the statistics with their old values and sums, and the
   Energy dashboard kept showing them. The statistics are now cleared and rewritten when the last day stored in the

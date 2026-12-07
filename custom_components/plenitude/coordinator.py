@@ -303,15 +303,18 @@ class PlenitudeCoordinator(DataUpdateCoordinator[PlenitudeData]):
                 self._state["login_at"] = dt_util.utcnow().isoformat()
                 _LOGGER.debug("New login with the password")
         except PlenitudeAuthError as err:
-            # Gigya codes 401xxx and 403xxx: credentials refused, CAPTCHA, locked account. Asking the user is
-            # the only way out; anything else (5xxxxx) is temporary.
+            # Credentials refused, CAPTCHA, locked account, account pending verification: asking the user is the only
+            # way out. The rate limit (403048: too many requests, not a wrong password) and anything else (5xxxxx)
+            # are temporary.
             placeholders = {"error": safe_error(err)}
-            if err.code // 1000 in (401, 403):
+            if err.needs_user:
                 raise ConfigEntryAuthFailed(
                     translation_domain=DOMAIN, translation_key="login_refused", translation_placeholders=placeholders
                 ) from err
             raise UpdateFailed(
-                translation_domain=DOMAIN, translation_key="login_failed", translation_placeholders=placeholders
+                translation_domain=DOMAIN,
+                translation_key="login_rate_limited" if err.rate_limited else "login_failed",
+                translation_placeholders=placeholders,
             ) from err
         await self._save()
 
