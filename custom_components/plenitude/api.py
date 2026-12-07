@@ -79,16 +79,32 @@ class PlenitudeError(Exception):
     """Generic error talking to the Plenitude customer area."""
 
 
-class PlenitudeAuthError(PlenitudeError):
-    """Gigya refused the login: wrong credentials, CAPTCHA required, locked account...
+# Gigya (SAP Customer Data Cloud) error code of "API rate limit exceeded": too many requests, not refused credentials.
+GIGYA_RATE_LIMIT = 403048
 
-    In Home Assistant this must start a re-authentication flow: retrying will not help.
+
+class PlenitudeAuthError(PlenitudeError):
+    """Gigya refused the login: wrong credentials, CAPTCHA required, locked account, too many requests...
+
+    In Home Assistant the errors that only the user can solve (``needs_user``) start a re-authentication flow;
+    the others (the rate limit, server errors) pass by themselves.
     """
 
     def __init__(self, code: int, message: str, details: str = "") -> None:
         text = f"Gigya error {code}: {message}"
         super().__init__(f"{text} ({details})" if details else text)
         self.code = code
+
+    @property
+    def rate_limited(self) -> bool:
+        """Too many requests: the credentials may be right, trying again later is the cure."""
+        return self.code == GIGYA_RATE_LIMIT
+
+    @property
+    def needs_user(self) -> bool:
+        """Only the user can solve it: 401xxx and 403xxx (credentials refused, CAPTCHA, account disabled or locked),
+        except the rate limit, and 206xxx (account pending registration or verification)."""
+        return not self.rate_limited and self.code // 1000 in (206, 401, 403)
 
 
 class PlenitudeBadRequest(PlenitudeError):

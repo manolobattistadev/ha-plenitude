@@ -354,6 +354,9 @@ Per segnalare una vulnerabilità vedi [SECURITY.md](SECURITY.md).
 - **"Plenitude ha rifiutato il login".** La password è cambiata, o Plenitude chiede una verifica aggiuntiva.
   Accedi all'area clienti con un browser, poi apri la richiesta di nuovo accesso in **Impostazioni → Dispositivi
   e servizi** e inserisci la password.
+- **"Troppi tentativi".** Plenitude limita i login fatti in poco tempo (errore Gigya 403048): non è una password
+  sbagliata, e reinserirla non serve. Aspetta qualche minuto e riprova; una volta configurata, l'integrazione riprova
+  da sola.
 - **"L'area clienti rifiuta i dati del conto".** Aggiorna alla 0.3.5 o successiva: con Home Assistant 2026.9 le
   versioni precedenti perdevano i cookie di sessione (vedi [docs/protocol.md](docs/protocol.md)). Se succede
   ancora, controlla che l'area clienti funzioni da un browser, accendi il log di debug e apri una segnalazione.

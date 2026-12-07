@@ -200,7 +200,9 @@ class PlenitudeConfigFlow(ConfigFlow, domain=DOMAIN):
             supplies, self._skipped = await _usable_supplies(self.hass, email, password)
         except PlenitudeAuthError as err:
             _LOGGER.warning("Plenitude %s: login refused by Plenitude: %s", INTEGRATION_VERSION, safe_error(err))
-            return [], "invalid_auth"
+            if err.rate_limited:
+                return [], "too_many_requests"  # not a wrong password: entering it again would not help
+            return [], "invalid_auth" if err.needs_user else "cannot_connect"
         except PlenitudeSessionExpired as err:
             # Login accepted, but the customer area refuses the data of the account (HTTP 401 from the services of
             # the account; on 2026-11-22 the cause was the cookie paths, see api._fix_cookie_paths). The login was
