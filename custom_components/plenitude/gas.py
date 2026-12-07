@@ -27,7 +27,7 @@ from datetime import date
 from functools import partial
 
 from homeassistant.components.recorder.models import StatisticData, StatisticMeanType, StatisticMetaData
-from homeassistant.components.recorder.statistics import async_add_external_statistics
+from homeassistant.components.recorder.statistics import async_add_external_statistics, get_last_statistics
 from homeassistant.const import UnitOfEnergy, UnitOfVolume
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
@@ -43,7 +43,7 @@ from .const import (
     gas_factor,
     supply_key,
 )
-from .coordinator import CURRENCY, PlenitudeCoordinator, PlenitudeData, _midnight_utc
+from .coordinator import CURRENCY, PlenitudeCoordinator, PlenitudeData, _local_day, _midnight_utc
 from .costs import hour_price
 from .texts import text
 
@@ -251,11 +251,20 @@ class GasCoordinator(PlenitudeCoordinator):
             return
         first = min(series) if series else None
         previous_first = self._state.get("first_day")
+        # Last day in the recorder, read before anything is cleared.
+        stored = (await self._recorder(get_last_statistics, 1, self.energy_id, True, {"sum"})).get(self.energy_id)
+        stored_last = _local_day(dt_util.utc_from_timestamp(stored[0]["start"])) if stored else None
         if self._state.get("gas_factor", 1.0) != factor:
             # Other unit (m³ or kWh) or other PCS: the old rows and their unit go.
             self._clear([self.energy_id])
-        if not series or (previous_first and first and first.isoformat() != previous_first):
-            # Rows before the new first day would keep sums that do not follow the new ones.
+        if (
+            not series
+            or (previous_first and first and first.isoformat() != previous_first)
+            # A shorter series (a month no longer read, days no longer given): the rows after its new last day would
+            # stay, with the old values and sums.
+            or (stored_last and stored_last > max(series))
+        ):
+            # Rows outside the new series would keep sums that do not follow the new ones.
             self._clear([self.energy_id, self.cost_id])
         if not self.has_cost:
             self._clear([self.cost_id])
