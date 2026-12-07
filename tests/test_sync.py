@@ -15,7 +15,14 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
 
-from custom_components.plenitude.api import CATEGORIES, ROME, PlenitudeAuthError, PlenitudeSessionExpired
+from custom_components.plenitude.api import (
+    CATEGORIES,
+    ROME,
+    DayConsumption,
+    MonthConsumption,
+    PlenitudeAuthError,
+    PlenitudeSessionExpired,
+)
 from custom_components.plenitude.bands import BANDS, PRICE_MODE, band, price_of
 from custom_components.plenitude.const import (
     CONF_SUPPLY,
@@ -655,3 +662,94 @@ async def test_cost_per_kw_suggests_the_power_of_the_contract(
     assert result["step_id"] == "per_kw"
     power = next(key for key in result["data_schema"].schema if key == "power")
     assert power.description == {"suggested_value": "4.5"}
+
+
+def of_day(data: list[dict], day: date) -> list[dict]:
+    return [row for row in data if datetime.fromtimestamp(row["start"], ROME).date() == day]
+
+
+class ProvisionalDays(FakeClient):
+    """Some days are given with their first hours only (provisional data), as many as ``partial`` says."""
+
+    def __init__(self, portal: FakePortal, partial: dict[date, int]) -> None:
+        super().__init__(portal)
+        self.partial = partial
+
+    async def get_day(self, account, supply, day: date) -> DayConsumption:
+        answer = await super().get_day(account, supply, day)
+        if day in self.partial and answer.hours:
+            return DayConsumption(day=day, status="DATA", hours=answer.hours[: self.partial[day]], quarter_hours=[])
+        return answer
+
+
+async def test_a_day_given_in_part_is_completed(recorder_mock, hass: HomeAssistant, freezer, portal) -> None:
+    """A day given with only some of its hours is asked again by the daily check until it is complete; an answer
+    with fewer hours than the stored ones does not replace them."""
+    partial_day = date(2026, 11, 20)
+    partial = {partial_day: 18}
+    with (
+        patch("custom_components.plenitude.coordinator.PlenitudeClient", lambda s: ProvisionalDays(portal, partial)),
+        patch("custom_components.plenitude.coordinator.REQUEST_PAUSE", 0),
+    ):
+        freezer.move_to(datetime(2026, 11, 22, 12, tzinfo=ROME))
+        portal.days = days(date(2026, 11, 1), date(2026, 11, 20))
+        entry = await setup(hass, {PRICE_MODE: "none"})
+        assert len(of_day(await rows(hass, ENERGY), partial_day)) == 18
+
+        for today, hours, expected in ((23, 12, 18), (24, None, 24)):
+            if hours is None:
+                partial.clear()
+            else:
+                partial[partial_day] = hours
+            freezer.move_to(datetime(2026, 11, today, 12, tzinfo=ROME))
+            portal.day_requests.clear()
+            await entry.runtime_data.async_refresh()
+            await hass.async_block_till_done()
+            assert partial_day in portal.day_requests  # asked again by the daily check
+            energy = await rows(hass, ENERGY)
+            assert len(of_day(energy, partial_day)) == expected
+            assert_consistent(energy)
+        assert energy[-1]["sum"] == pytest.approx(sum(len(day_hours(d)) for d in portal.days) * KWH_PER_HOUR)
+
+        # Complete now: not asked again.
+        freezer.move_to(datetime(2026, 11, 25, 12, tzinfo=ROME))
+        portal.day_requests.clear()
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+        assert partial_day not in portal.day_requests
+
+
+class LateCategories(FakeClient):
+    """The estimated categories of a day come one day after its hours."""
+
+    async def get_month(self, account, supply, year: int, month: int) -> MonthConsumption:
+        answer = await super().get_month(account, supply, year, month)
+        newest = max((d for d in self.portal.days if self.portal.available(d)), default=None)
+        for values in answer.days.values():
+            for day in [d for d in values if newest and d >= newest]:
+                del values[day]
+        return answer
+
+
+async def test_categories_that_come_after_the_hours(recorder_mock, hass: HomeAssistant, freezer, portal) -> None:
+    """The categories of a day that come later than its hours are imported when they come, by the daily check."""
+    with (
+        patch("custom_components.plenitude.coordinator.PlenitudeClient", lambda session: LateCategories(portal)),
+        patch("custom_components.plenitude.coordinator.REQUEST_PAUSE", 0),
+    ):
+        freezer.move_to(datetime(2026, 11, 22, 12, tzinfo=ROME))
+        portal.days = days(date(2026, 11, 1), date(2026, 11, 20))
+        entry = await setup(hass, {PRICE_MODE: "none"})
+        slug = next(iter(CATEGORIES.values()))
+        assert not of_day(await rows(hass, f"{PREFIX}_cat_{slug}"), date(2026, 11, 20))
+
+        # Next day: the hours of 21 November and the categories of 20 November.
+        freezer.move_to(datetime(2026, 11, 23, 12, tzinfo=ROME))
+        portal.days |= {date(2026, 11, 21)}
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+        for slug in CATEGORIES.values():
+            category = await rows(hass, f"{PREFIX}_cat_{slug}")
+            assert of_day(category, date(2026, 11, 20)) and not of_day(category, date(2026, 11, 21))
+            assert_consistent(category)
+        assert_consistent(await rows(hass, ENERGY))

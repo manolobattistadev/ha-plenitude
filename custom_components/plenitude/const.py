@@ -26,7 +26,8 @@ LOGIN_PAUSE = timedelta(minutes=15)
 
 # Data arrive about two days late, once a day: a few checks a day are enough.
 UPDATE_INTERVAL = timedelta(hours=6)
-# Days without data in this window are asked again (once a day), in case they arrive late.
+# Days without data, or with only some of their hours, in this window are asked again (once a day), in case they
+# arrive late; the estimated categories that came after the hours are read again too.
 RECHECK_DAYS = 14
 # First import: walk back until this many consecutive days without data, at most HISTORY_MAX_DAYS.
 HISTORY_EMPTY_RUN = 31

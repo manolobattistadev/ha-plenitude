@@ -24,6 +24,12 @@ All notable changes to this project are listed here. The format follows
   of "already configured"; when none is usable, a dedicated error lists them.
 
 ### Fixed
+- A day given by the customer area with only some of its hours stayed incomplete for good: the daily check asked
+  again only the days without any hour. Now it asks again the days of the last two weeks that do not have all their
+  hours (23, 24 or 25); a new answer replaces the stored hours of its day unless it has fewer of them.
+- The estimated categories of a day that came after its hours were never imported (the categories were read only
+  with new hours, and written only from the first new day). The daily check now reads again the months of the days
+  of the last two weeks with consumption but without categories, when the supply has categories.
 - Login: Gigya's rate limit (error 403048, too many requests) started the re-authentication and was shown as refused
   credentials, so entering the password again made it worse. It is now a temporary error: the configuration says to
   wait a few minutes, a configured entry tries again later without asking for the password. An account pending

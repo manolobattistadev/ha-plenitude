@@ -362,7 +362,8 @@ Per segnalare una vulnerabilità vedi [SECURITY.md](SECURITY.md).
   ancora, controlla che l'area clienti funzioni da un browser, accendi il log di debug e apri una segnalazione.
   Una volta configurata, l'integrazione rifà il login da sola, al massimo ogni 15 minuti.
 - **Mancano alcuni giorni.** A volte l'area clienti stessa non ha i dati di alcuni giorni. L'integrazione chiede
-  di nuovo i giorni mancanti delle ultime due settimane, una volta al giorno.
+  di nuovo i giorni mancanti o incompleti delle ultime due settimane, una volta al giorno, e rilegge le categorie
+  stimate dei giorni che non le hanno ancora.
 - **Dopo la prima configurazione i sensori restano *sconosciuto*.** Il primo import è ancora in corso: le ultime
   due settimane compaiono in pochi secondi, il resto in qualche minuto (nel log: *Plenitude: first import, …*).
 - **Le card non compaiono** in *Aggiungi card*, o una dashboard mostra *Custom element doesn't exist:
