@@ -15,7 +15,7 @@
       },
       "supply": {
         "title": "Fornitura",
-        "description": "Nell'account ci sono più forniture con l'analisi dei consumi (luce o gas): scegli quella da importare. Per le altre aggiungi di nuovo l'integrazione.",
+        "description": "Scegli la fornitura da importare (luce o gas). Per le altre aggiungi di nuovo l'integrazione.{skipped}",
         "data": {
           "supply": "Fornitura"
         }
@@ -30,15 +30,18 @@
     },
     "error": {
       "invalid_auth": "Credenziali rifiutate da Plenitude (o richiesta una verifica aggiuntiva).",
+      "too_many_requests": "Plenitude ha rifiutato il login per troppi tentativi in poco tempo. Aspetta qualche minuto, poi riprova.",
       "cannot_connect": "Impossibile contattare l'area clienti Plenitude (il motivo è nel log di Home Assistant).",
       "no_supplies": "Nell'account non c'è una fornitura luce o gas con l'analisi dei consumi.",
       "supply_missing": "La fornitura configurata non è più in questo account.",
       "unknown": "Errore inatteso: vedi il log di Home Assistant.",
-      "portal_refused": "Plenitude ha accettato il login, ma l'area clienti rifiuta i dati del conto. Controlla che l'area clienti funzioni da un browser, poi riprova più tardi. Se succede ancora, accendi il log di debug (vedi il README) e apri una segnalazione."
+      "portal_refused": "Plenitude ha accettato il login, ma l'area clienti rifiuta i dati del conto. Controlla che l'area clienti funzioni da un browser, poi riprova più tardi. Se succede ancora, accendi il log di debug (vedi il README) e apri una segnalazione.",
+      "supplies_not_ready": "Per ora nessuna fornitura dell'account si può importare.{skipped}"
     },
     "abort": {
       "already_configured": "Questa fornitura è già configurata.",
-      "reauth_successful": "Accesso rinnovato."
+      "reauth_successful": "Accesso rinnovato.",
+      "supplies_not_ready": "Le forniture dell'account che si possono importare sono già configurate.{skipped}"
     }
   },
   "options": {
@@ -72,7 +75,13 @@
         "title": "Prezzo del gas",
         "description": "Plenitude non espone il prezzo dell'offerta: indicalo tu per avere anche il costo. Se lo cambi, il costo di tutto lo storico viene ricalcolato. Gli altri costi (quote fisse, oneri per Smc, IVA) si aggiungono con **Aggiungi costo** nella pagina dell'integrazione: per una fornitura gas i costi \"per kWh\" sono per Smc.",
         "data": {
-          "price_mode": "Tipo di prezzo"
+          "price_mode": "Tipo di prezzo",
+          "gas_unit": "Unità del consumo",
+          "gas_pcs": "Potere calorifico (PCS)"
+        },
+        "data_description": {
+          "gas_unit": "m³: un Smc vale un m³. kWh: Smc × il potere calorifico, per confrontare gas e luce nella dashboard Energia. Se la cambi, le statistiche del gas vengono riscritte; prezzi e costi restano per Smc. Nella dashboard Energia tutte le fonti gas dovrebbero avere la stessa unità.",
+          "gas_pcs": "kWh per Smc, solo per i kWh: il \"PCS\" della tua bolletta (spesso 0,03852 GJ/Smc = 10,7 kWh/Smc)."
         }
       },
       "gas_price": {
@@ -87,7 +96,8 @@
       }
     },
     "error": {
-      "invalid_price": "Inserisci un prezzo tra 0 e 10 euro, con la virgola o il punto per i decimali (al massimo 6), senza separatori delle migliaia."
+      "invalid_price": "Inserisci un prezzo tra 0 e 10 euro, con la virgola o il punto per i decimali (al massimo 6), senza separatori delle migliaia.",
+      "invalid_pcs": "Inserisci un potere calorifico tra 8 e 13 kWh/Smc, con la virgola o il punto per i decimali."
     }
   },
   "selector": {
@@ -107,6 +117,12 @@
         "per_kw_monthly": "€/kW al mese",
         "per_kwh": "Per kWh (per Smc per il gas)",
         "percent": "Percentuale (per esempio IVA)"
+      }
+    },
+    "gas_unit": {
+      "options": {
+        "m3": "m³ (Smc)",
+        "kwh": "kWh (Smc × PCS)"
       }
     }
   },
@@ -138,6 +154,9 @@
     },
     "login_failed": {
       "message": "Login a Plenitude non riuscito ({error}): nuovo tentativo più tardi."
+    },
+    "login_rate_limited": {
+      "message": "Plenitude ha rifiutato il login per troppi tentativi ({error}): nuovo tentativo più tardi."
     },
     "analysis_unavailable": {
       "message": "L'analisi dei consumi non è disponibile per la fornitura configurata."

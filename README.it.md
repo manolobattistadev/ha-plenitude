@@ -97,7 +97,8 @@ Marketplace prende in carico HACS e i repository aggiunti, Eni Plenitude compres
 1. Vai in **Impostazioni → Dispositivi e servizi → Aggiungi integrazione** e cerca **Eni Plenitude**.
 2. Inserisci email e password dell'area clienti.
 3. Se nell'account ci sono più forniture (luce o gas), scegli quella da importare. Per importarne un'altra, per
-   esempio il gas dopo la luce, aggiungi di nuovo l'integrazione.
+   esempio il gas dopo la luce, aggiungi di nuovo l'integrazione. Una fornitura senza analisi dei consumi (per esempio
+   un gas nuovo prima della prima lettura) non viene proposta: il flusso la elenca con il motivo.
 
 Il primo import parte subito, in background: legge lo storico all'indietro da ieri, tre giorni alla volta, finché
 trova un mese senza dati (al massimo tre anni). Le ultime due settimane compaiono in pochi secondi; il resto dello
@@ -201,6 +202,11 @@ altrimenti il valore del mese diviso in parti uguali sui suoi giorni, così ogni
 vista giornaliera non ha un picco il primo del mese. Un mese letto più tardi, o con alcuni giorni veri, viene
 riscritto. Gli ultimi tre mesi vengono richiesti di nuovo a ogni aggiornamento.
 
+**Unità.** Sempre in **Configura**: m³ (un Smc vale un m³, il default) o kWh, Smc × il potere calorifico (PCS) della
+tua bolletta, spesso 10,7 kWh/Smc, per confrontare gas e luce nella dashboard Energia. Se la cambi, le statistiche del
+gas vengono riscritte; prezzi e costi restano per Smc. Nella dashboard Energia tutte le fonti gas dovrebbero avere la
+stessa unità: scegli i kWh solo se anche le altre sono in kWh, o se questa è l'unica.
+
 **Prezzo.** In **Configura**: nessun prezzo o un prezzo unico in euro per Smc. I costi si aggiungono come per la luce;
 per una fornitura gas i costi *per kWh* sono per Smc.
 
@@ -210,7 +216,19 @@ dei costi, *Costo gas dell'ultimo mese*.
 **Dashboard Energia.** **Impostazioni → Dashboard → Energia → Consumo di gas → Aggiungi fonte di gas**, statistica
 *Plenitude gas consumo*, e la sua statistica del costo come costi totali.
 
-Le card mostrano solo la luce.
+Gli screenshot qui sotto mostrano consumi sintetici, con un prezzo unico e costi per Smc. La vista dell'anno ha una
+barra per mese; il mese in corso resta vuoto finché non viene letto. Nella vista di un mese i giorni hanno la stessa
+altezza: sono il valore del mese diviso in parti uguali, non letture giornaliere.
+
+| Chiaro | Scuro |
+|---|---|
+| ![Dashboard Energia, sezione gas: una barra per ogni mese dell'anno, tema chiaro](https://raw.githubusercontent.com/paoloaq/ha-plenitude/main/docs/images/gas-energy-months-light-it.png) | ![Dashboard Energia, sezione gas: una barra per ogni mese dell'anno, tema scuro](https://raw.githubusercontent.com/paoloaq/ha-plenitude/main/docs/images/gas-energy-months-dark-it.png) |
+| ![Dashboard Energia, sezione gas: i giorni di gennaio, il mese diviso in parti uguali, tema chiaro](https://raw.githubusercontent.com/paoloaq/ha-plenitude/main/docs/images/gas-energy-days-light-it.png) | ![Dashboard Energia, sezione gas: i giorni di gennaio, il mese diviso in parti uguali, tema scuro](https://raw.githubusercontent.com/paoloaq/ha-plenitude/main/docs/images/gas-energy-days-dark-it.png) |
+| ![Sensori di una voce gas: ultimo mese disponibile, il suo consumo e il suo costo, tema chiaro](https://raw.githubusercontent.com/paoloaq/ha-plenitude/main/docs/images/gas-sensors-light-it.png) | ![Sensori di una voce gas: ultimo mese disponibile, il suo consumo e il suo costo, tema scuro](https://raw.githubusercontent.com/paoloaq/ha-plenitude/main/docs/images/gas-sensors-dark-it.png) |
+
+**Card.** Entrambe le card mostrano anche il gas, scegliendo la voce del gas nelle loro impostazioni: il volume in m³ e
+il costo, senza ore, fasce né categorie (la vista del giorno ha un valore al giorno). La bolletta in corso parte dal
+periodo degli ultimi dati, perché il gas arriva circa un mese dopo.
 
 ## Automazioni
 Quando un aggiornamento porta dati più recenti l'integrazione lancia l'evento `plenitude_new_data`: per la luce quando
@@ -291,7 +309,8 @@ months: 2                  # 2 = bimestre, 1 = mese
 I periodi si ripetono ogni `months` mesi da `start_date`. Se la data di inizio è il 31, i mesi più corti finiscono
 all'ultimo giorno.
 
-Entrambe accettano anche `title` ed `entry` (la voce di configurazione, quando hai più forniture).
+Entrambe accettano anche `title` ed `entry` (la voce di configurazione, quando hai più forniture). Senza `entry`
+mostrano la prima voce della luce.
 
 ## Come funziona
 - **Sessione.** Al primo accesso l'integrazione chiede a Plenitude una sessione di 30 giorni. La sessione
@@ -357,12 +376,16 @@ Per segnalare una vulnerabilità vedi [SECURITY.md](SECURITY.md).
 - **"Plenitude ha rifiutato il login".** La password è cambiata, o Plenitude chiede una verifica aggiuntiva.
   Accedi all'area clienti con un browser, poi apri la richiesta di nuovo accesso in **Impostazioni → Dispositivi
   e servizi** e inserisci la password.
+- **"Troppi tentativi".** Plenitude limita i login fatti in poco tempo (errore Gigya 403048): non è una password
+  sbagliata, e reinserirla non serve. Aspetta qualche minuto e riprova; una volta configurata, l'integrazione riprova
+  da sola.
 - **"L'area clienti rifiuta i dati del conto".** Aggiorna alla 0.3.5 o successiva: con Home Assistant 2026.9 le
   versioni precedenti perdevano i cookie di sessione (vedi [docs/protocol.md](docs/protocol.md)). Se succede
   ancora, controlla che l'area clienti funzioni da un browser, accendi il log di debug e apri una segnalazione.
   Una volta configurata, l'integrazione rifà il login da sola, al massimo ogni 15 minuti.
 - **Mancano alcuni giorni.** A volte l'area clienti stessa non ha i dati di alcuni giorni. L'integrazione chiede
-  di nuovo i giorni mancanti delle ultime due settimane, una volta al giorno.
+  di nuovo i giorni mancanti o incompleti delle ultime due settimane, una volta al giorno, e rilegge le categorie
+  stimate dei giorni che non le hanno ancora.
 - **Dopo la prima configurazione i sensori restano *sconosciuto*.** Il primo import è ancora in corso: le ultime
   due settimane compaiono in pochi secondi, il resto in qualche minuto (nel log: *Plenitude: first import, …*).
 - **Le card non compaiono** in *Aggiungi card*, o una dashboard mostra *Custom element doesn't exist:
@@ -395,7 +418,8 @@ Per segnalare una vulnerabilità vedi [SECURITY.md](SECURITY.md).
   conguagli e letture stimate che l'integrazione non può conoscere.
 - Il gas arriva mese per mese: i giorni di un mese senza letture giornaliere sono una divisione in parti uguali del
   suo valore, non una misura.
-- Le card mostrano solo la luce; il gas è nella dashboard Energia e nei suoi sensori.
+- Il gas nelle card: niente ore, fasce né categorie, e i giorni di un mese senza letture giornaliere sono una divisione
+  in parti uguali.
 
 ## Sviluppo
 Vedi [CONTRIBUTING.md](CONTRIBUTING.md) (in inglese): struttura del codice, test sulla versione minima e

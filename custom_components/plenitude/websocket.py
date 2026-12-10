@@ -14,7 +14,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 
 from .bands import BANDS, PRICE_MODE, PRICE_NONE, price_of
-from .const import CATEGORY_ORDER, COMMODITY_POWER, DOMAIN, STAT_COST, STAT_ENERGY
+from .const import CATEGORY_ORDER, COMMODITY_GAS, DOMAIN, STAT_COST, STAT_ENERGY, gas_factor
 from .coordinator import CURRENCY, PlenitudeCoordinator
 from .costs import hour_price
 
@@ -22,9 +22,14 @@ from .costs import hour_price
 def entry_info(entry_id: str, title: str, coordinator: PlenitudeCoordinator) -> dict[str, Any]:
     options = coordinator.config_entry.options
     data = coordinator.data
+    gas = coordinator.commodity == COMMODITY_GAS
     return {
         "entry_id": entry_id,
         "title": title,
+        # Gas: one value per day in m³ and a single price per Smc (the same for every band): no bands, no categories.
+        "commodity": coordinator.commodity,
+        # Gas: kWh per Smc of the consumption statistic (the PCS when it is in kWh, 1 in m³); prices stay per Smc.
+        "gas_factor": gas_factor(options) if gas else None,
         # Changes when statistics are written: the cards keep what they read until it changes.
         "version": coordinator.data_version,
         "first_day": coordinator.first_day.isoformat() if coordinator.first_day else None,
@@ -45,7 +50,7 @@ def entry_info(entry_id: str, title: str, coordinator: PlenitudeCoordinator) -> 
         "currency": CURRENCY,
         "statistics": {
             STAT_ENERGY: coordinator.energy_id,
-            **{name: coordinator.band_id(name) for name in BANDS},
+            **{name: None if gas else coordinator.band_id(name) for name in BANDS},
             STAT_COST: coordinator.cost_id if coordinator.has_cost else None,
         },
         "categories": [
@@ -54,7 +59,7 @@ def entry_info(entry_id: str, title: str, coordinator: PlenitudeCoordinator) -> 
                 "name": coordinator.category_names.get(slug, slug),  # the portal's; the cards translate by key
                 "statistic_id": coordinator.category_id(slug),
             }
-            for slug in CATEGORY_ORDER
+            for slug in ([] if gas else CATEGORY_ORDER)
         ],
     }
 
@@ -65,8 +70,7 @@ def ws_info(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg
     entries = [
         entry_info(entry.entry_id, entry.title, entry.runtime_data)
         for entry in hass.config_entries.async_entries(DOMAIN)
-        # The cards show electricity only (hours and bands): gas is in the Energy dashboard and in its sensors.
-        if entry.state is ConfigEntryState.LOADED and entry.runtime_data.commodity == COMMODITY_POWER
+        if entry.state is ConfigEntryState.LOADED
     ]
     connection.send_result(msg["id"], {"entries": entries})
 

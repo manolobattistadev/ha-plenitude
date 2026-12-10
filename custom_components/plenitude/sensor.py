@@ -18,7 +18,7 @@ from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import COMMODITY_GAS, CONF_SUPPLY, DOMAIN
+from .const import COMMODITY_GAS, CONF_SUPPLY, DOMAIN, gas_factor
 from .coordinator import CURRENCY, PlenitudeConfigEntry, PlenitudeCoordinator, PlenitudeData
 from .texts import text
 
@@ -83,13 +83,36 @@ GAS_SENSORS = (
 )
 
 
+def _in_kwh(desc: PlenitudeSensorDescription) -> PlenitudeSensorDescription:
+    """The consumption of the last month in kWh, for the gas statistics in kWh."""
+    if desc.key != "consumo_ultimo_mese":
+        return desc
+    return PlenitudeSensorDescription(
+        key=desc.key,
+        translation_key=desc.translation_key,
+        device_class=SensorDeviceClass.ENERGY,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        suggested_display_precision=0,
+        value=desc.value,
+    )
+
+
+GAS_KWH_SENSORS = tuple(_in_kwh(desc) for desc in GAS_SENSORS)
+
+
+def _descriptions(coordinator: PlenitudeCoordinator) -> tuple[PlenitudeSensorDescription, ...]:
+    if coordinator.commodity != COMMODITY_GAS:
+        return SENSORS
+    return GAS_KWH_SENSORS if gas_factor(coordinator.config_entry.options) != 1.0 else GAS_SENSORS
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: PlenitudeConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
     async_add_entities(
         PlenitudeSensor(coordinator, description)
-        for description in (GAS_SENSORS if coordinator.commodity == COMMODITY_GAS else SENSORS)
+        for description in _descriptions(coordinator)
         if coordinator.has_cost or not description.needs_cost
     )
 

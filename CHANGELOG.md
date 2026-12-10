@@ -7,11 +7,41 @@ All notable changes to this project are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Gas in kWh.** The options of a gas supply have the unit of the consumption: m³ (default, as before) or kWh, Smc ×
+  the calorific value (PCS, kWh/Smc, suggested 10.7). The statistic, the sensor of the last month and the cards follow
+  the unit; prices and costs stay per Smc. Changing the unit or the PCS rewrites the gas consumption statistic.
+- **Gas in the cards.** Both cards accept a gas entry: volume in m³ and cost (volume × price per Smc, with the costs and
+  the percentages), without bands or categories; the day view says that gas has one value per day. The current bill of
+  a gas supply starts from the billing period of its last data, since gas comes about a month late. `plenitude/info`
+  now lists the gas entries too, with `commodity`, no band statistics and no categories; a card without `entry` keeps
+  showing the first electricity entry, also when a gas entry was created before it. The test harness has a synthetic
+  gas supply.
 - **Event `plenitude_new_data`** when a sync brings newer data: a new day for electricity, a new month for gas, with its
   consumption, unit and cost, for automations (for example a notification when the gas reading arrives). Not fired by
   the first import, nor again after a restart: the last data announced is kept in the storage of the entry.
 
+### Changed
+- Configuration: the supplies that are not offered (no consumption analysis, for example a new gas supply without a
+  reading yet) are listed with the reason ([#6](https://github.com/paoloaq/ha-plenitude/issues/6)). With one of them
+  the choice of the supply is shown also for a single supply; when the others are configured the flow says so instead
+  of "already configured"; when none is usable, a dedicated error lists them.
+
 ### Fixed
+- A day given by the customer area with only some of its hours stayed incomplete for good: the daily check asked
+  again only the days without any hour. Now it asks again the days of the last two weeks that do not have all their
+  hours (23, 24 or 25); a new answer replaces the stored hours of its day unless it has fewer of them.
+- The estimated categories of a day that came after its hours were never imported (the categories were read only
+  with new hours, and written only from the first new day). The daily check now reads again the months of the days
+  of the last two weeks with consumption but without categories, when the supply has categories.
+- Login: Gigya's rate limit (error 403048, too many requests) started the re-authentication and was shown as refused
+  credentials, so entering the password again made it worse. It is now a temporary error: the configuration says to
+  wait a few minutes, a configured entry tries again later without asking for the password. An account pending
+  registration or verification (206xxx) now asks the user instead of signing in with the password at every update;
+  in the configuration, server errors (5xxxxx) show *cannot reach the customer area* instead of *credentials refused*.
+- Gas: when the series got shorter (real days of the current month that the daily view no longer gives, a reading
+  withdrawn), the rows after its new last day stayed in the statistics with their old values and sums, and the
+  Energy dashboard kept showing them. The statistics are now cleared and rewritten when the last day stored in the
+  recorder is after the last day of the series.
 - Gas: a value of the current month (a self-reading, for example) was spread over all the days of the month, future
   days included. The current month is now spread only once it is over; until then only its real days before today
   are used.

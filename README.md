@@ -97,7 +97,8 @@ Marketplace takes over HACS and the repositories added to it, Eni Plenitude incl
 1. Go to **Settings → Devices & services → Add integration** and search for **Eni Plenitude**.
 2. Enter the email and password of the customer area.
 3. If the account has more than one supply (electricity or gas), choose the one to import. To import another one,
-   for example the gas after the electricity, add the integration again.
+   for example the gas after the electricity, add the integration again. A supply without the consumption analysis
+   (for example a new gas supply before its first reading) is not offered: the flow lists it with the reason.
 
 The first import starts right away, in the background: it reads the history going back from yesterday, three days
 at a time, until it finds a month without data (at most three years). The last two weeks appear in a few seconds;
@@ -202,6 +203,11 @@ value of the month spread evenly over its days, so that every month has its righ
 spike on the first day. A month read later, or with some real days, is rewritten. The last three months are checked
 again at every sync.
 
+**Unit.** Also in **Configure**: m³ (a Smc counted as a m³, the default) or kWh, Smc × the calorific value (PCS) of
+your bill, often 10.7 kWh/Smc, to compare gas and electricity in the Energy dashboard. Changing it rewrites the gas
+statistics; prices and costs stay per Smc. In the Energy dashboard all the gas sources should have the same unit:
+choose kWh only if the others are in kWh too, or if this is the only one.
+
 **Price.** In **Configure**: no price or a single price in euro per Smc. Costs are added as for electricity; for a
 gas supply the costs *per kWh* are per Smc.
 
@@ -211,7 +217,19 @@ costs, *Gas cost of the last month*.
 **Energy dashboard.** **Settings → Dashboards → Energy → Gas consumption → Add gas source**, statistic *Plenitude gas
 consumption* (*Plenitude gas consumo* on an Italian server), and its cost statistic as total costs.
 
-The cards show electricity only.
+The screenshots below show synthetic consumption, with a single price and costs per Smc. The year view has one bar
+per month; the current month stays empty until it is read. In the view of a month the days have the same height:
+they are the value of the month split evenly, not daily readings.
+
+| Light | Dark |
+|---|---|
+| ![Energy dashboard, gas section: one bar per month of the year, light theme](https://raw.githubusercontent.com/paoloaq/ha-plenitude/main/docs/images/gas-energy-months-light-en.png) | ![Energy dashboard, gas section: one bar per month of the year, dark theme](https://raw.githubusercontent.com/paoloaq/ha-plenitude/main/docs/images/gas-energy-months-dark-en.png) |
+| ![Energy dashboard, gas section: the days of January, an even split of the month, light theme](https://raw.githubusercontent.com/paoloaq/ha-plenitude/main/docs/images/gas-energy-days-light-en.png) | ![Energy dashboard, gas section: the days of January, an even split of the month, dark theme](https://raw.githubusercontent.com/paoloaq/ha-plenitude/main/docs/images/gas-energy-days-dark-en.png) |
+| ![Sensors of a gas entry: last month available, its consumption and its cost, light theme](https://raw.githubusercontent.com/paoloaq/ha-plenitude/main/docs/images/gas-sensors-light-en.png) | ![Sensors of a gas entry: last month available, its consumption and its cost, dark theme](https://raw.githubusercontent.com/paoloaq/ha-plenitude/main/docs/images/gas-sensors-dark-en.png) |
+
+**Cards.** Both cards show gas too, choosing the gas entry in their settings: the volume in m³ and the cost, without
+hours, bands or categories (the day view has one value per day). The current bill starts from the period of the last
+data, since gas comes about a month late.
 
 ## Automations
 When a sync brings newer data the integration fires the event `plenitude_new_data`: for electricity when a new day
@@ -293,7 +311,8 @@ months: 2                  # 2 = two-month periods, 1 = monthly periods
 Billing periods repeat every `months` months from `start_date`. If the start date is the 31st, shorter months
 end on their last day.
 
-Both cards also accept `title` and `entry` (the configuration entry, when you have more than one supply).
+Both cards also accept `title` and `entry` (the configuration entry, when you have more than one supply). Without
+`entry` they show the first electricity entry.
 
 ## How it works
 - **Session.** At the first login the integration asks Plenitude for a 30-day session. The customer area session
@@ -358,12 +377,16 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 - **"Plenitude refused the login".** The password changed, or Plenitude asks for an additional verification. Sign
   in to the customer area with a browser, then open the request to sign in again in **Settings → Devices &
   services** and enter the password.
+- **"Too many attempts".** Plenitude limits the logins made in a short time (Gigya error 403048): it is not a wrong
+  password, and entering it again does not help. Wait a few minutes and try again; once configured, the integration
+  tries again by itself.
 - **"The customer area refuses the data of the account".** Update to 0.3.5 or later: with Home Assistant
   2026.9 earlier versions lost the session cookies (see [docs/protocol.md](docs/protocol.md)). If it still
   happens, check that the customer area works in a browser, turn on the debug log and open an issue. Once
   configured, the integration signs in again by itself, at most every 15 minutes.
 - **Some days are missing.** The customer area itself sometimes has no data for some days. The integration asks
-  again for the missing days of the last two weeks, once a day.
+  again for the missing or incomplete days of the last two weeks, once a day, and reads again the estimated
+  categories of the days that do not have them yet.
 - **The sensors stay *unknown* after the first configuration.** The first import is still running: the last two
   weeks appear within seconds, the rest in a few minutes (log: *Plenitude: first import, …*).
 - **The cards do not appear** in *Add card*, or a dashboard shows *Custom element doesn't exist:
@@ -394,7 +417,7 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
   estimated readings that the integration cannot know.
 - Gas comes month by month: the days of a month without daily readings are an even split of its value, not a
   measure.
-- The cards show electricity only; gas is in the Energy dashboard and in its sensors.
+- Gas in the cards: no hours, bands or categories, and the days of a month without daily readings are an even split.
 
 ## Development
 See [CONTRIBUTING.md](CONTRIBUTING.md): structure of the code, tests on the minimum and latest Home Assistant, the

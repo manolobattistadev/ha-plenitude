@@ -26,7 +26,8 @@ LOGIN_PAUSE = timedelta(minutes=15)
 
 # Data arrive about two days late, once a day: a few checks a day are enough.
 UPDATE_INTERVAL = timedelta(hours=6)
-# Days without data in this window are asked again (once a day), in case they arrive late.
+# Days without data, or with only some of their hours, in this window are asked again (once a day), in case they
+# arrive late; the estimated categories that came after the hours are read again too.
 RECHECK_DAYS = 14
 # First import: walk back until this many consecutive days without data, at most HISTORY_MAX_DAYS.
 HISTORY_EMPTY_RUN = 31
@@ -73,6 +74,23 @@ def supply_key(pod: str) -> str:
 # arrives late or is corrected; at most GAS_HISTORY_YEARS years of history on the first import.
 GAS_RECHECK_MONTHS = 3
 GAS_HISTORY_YEARS = 3
+# Gas statistics in m³ (a Smc counted as a m³, the default) or in kWh: Smc x the gross calorific value (PCS) of the
+# bill, in kWh per Smc. The prices and the costs stay per Smc.
+GAS_UNIT = "gas_unit"
+GAS_UNIT_M3 = "m3"
+GAS_UNIT_KWH = "kwh"
+GAS_UNITS = (GAS_UNIT_M3, GAS_UNIT_KWH)
+GAS_PCS = "gas_pcs"
+# kWh per Smc: 0.03852 GJ/Smc, the reference value of the ARERA tariff tables; the PCS of a bill depends on its area.
+GAS_PCS_DEFAULT = 10.7
+GAS_PCS_RANGE = (8.0, 13.0)
+
+
+def gas_factor(options) -> float:
+    """kWh per Smc of the gas statistics: the PCS when they are in kWh, 1 when they are in m³."""
+    if options.get(GAS_UNIT, GAS_UNIT_M3) != GAS_UNIT_KWH:
+        return 1.0
+    return float(options.get(GAS_PCS) or GAS_PCS_DEFAULT)
 
 
 def statistic_prefix(key: str, commodity: str = COMMODITY_POWER) -> str:

@@ -6,6 +6,9 @@
  *   custom:plenitude-billing-card      current billing period (two months from a chosen day): kWh and cost
  *                                      so far, bands, estimate at the end of the period
  *
+ * Both show electricity and gas. Gas has one value per day (in m³, often a month spread over its days) and a single
+ * price per Smc: no hours, no bands, no categories; its cost is the volume times the price given by the integration.
+ *
  * Costs: the cost of the consumption is kWh x (price of the band + costs per kWh), with the percentage costs (VAT)
  * applied to them: the kWh of each band times the price of an hour of that band given by the integration. The
  * integration writes the same numbers in its cost statistic, for the Energy dashboard; the cards do not read it,
@@ -33,7 +36,7 @@ const CARD_VERSION = "0.6.0";
 const STRINGS = {
   it: {
     consumption_card: "Plenitude: consumi",
-    consumption_card_desc: "Grafico dei consumi di luce con periodo a scelta, per fascia o per categoria.",
+    consumption_card_desc: "Grafico dei consumi di luce o gas con periodo a scelta, per fascia o per categoria.",
     billing_card: "Plenitude: bolletta in corso",
     billing_card_desc: "Consumi e costo del periodo di fatturazione in corso (bimestre da un giorno a scelta).",
     title: "Titolo",
@@ -53,12 +56,19 @@ const STRINGS = {
     bands: "Fasce",
     categories: "Categorie",
     kwh: "kWh",
+    m3: "m³",
     eur: "€",
     one_month: "1 mese",
     two_months: "2 mesi (bimestre)",
     consumption: "Consumo",
     cost: "Costo",
     default_title: "Consumi luce",
+    default_title_gas: "Consumi gas",
+    gas_daily: "Il gas ha un valore al giorno: scegli settimana, mese o anno.",
+    gas_cost: "Gas",
+    kind_per_smc: "per Smc",
+    cost_note_gas:
+      "Il costo è Smc × (prezzo per Smc + costi per Smc), più i costi periodici per intero, come impostati nell'integrazione: quelli di tutto il periodo, anche se non è finito. Le percentuali (per esempio l'IVA) si applicano a tutto, tranne ai costi esclusi. Il gas arriva spesso mese per mese: i giorni sono il mese diviso in parti uguali. È una stima: la bolletta può contenere anche conguagli e letture stimate.",
     default_billing_title: "Bolletta in corso",
     previous: "Periodo precedente",
     next: "Periodo successivo",
@@ -107,7 +117,7 @@ const STRINGS = {
   },
   en: {
     consumption_card: "Plenitude: consumption",
-    consumption_card_desc: "Electricity consumption chart with a chosen period, by band or by category.",
+    consumption_card_desc: "Electricity or gas consumption chart with a chosen period, by band or by category.",
     billing_card: "Plenitude: current bill",
     billing_card_desc: "Consumption and cost of the current billing period (two months from a chosen day).",
     title: "Title",
@@ -127,12 +137,19 @@ const STRINGS = {
     bands: "Bands",
     categories: "Categories",
     kwh: "kWh",
+    m3: "m³",
     eur: "€",
     one_month: "1 month",
     two_months: "2 months",
     consumption: "Consumption",
     cost: "Cost",
     default_title: "Electricity consumption",
+    default_title_gas: "Gas consumption",
+    gas_daily: "Gas has one value per day: choose week, month or year.",
+    gas_cost: "Gas",
+    kind_per_smc: "per Smc",
+    cost_note_gas:
+      "The cost is Smc × (price per Smc + costs per Smc), plus the periodic costs in full, as set in the integration: those of the whole period, also while it is not over. The percentages (VAT, for example) apply to everything but the costs excluded from them. Gas often comes month by month: the days are the month split evenly. It is an estimate: the bill may also contain adjustments and estimated readings.",
     default_billing_title: "Current bill",
     previous: "Previous period",
     next: "Next period",
@@ -234,6 +251,17 @@ const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.
 const daysBetween = (a, b) => Math.round((startOfDay(b) - startOfDay(a)) / 86400000);
 const daysInYear = (y) => (new Date(y, 1, 29).getMonth() === 1 ? 366 : 365);
 
+/** A gas supply: one value per day in m³, a single price per Smc, no bands and no categories. */
+const isGas = (entry) => entry?.commodity === "gas";
+/** kWh per Smc of the gas consumption statistic: the PCS when it is in kWh, 1 when it is in m³. */
+const gasFactor = (entry) => (isGas(entry) && Number(entry.gas_factor) > 0 ? Number(entry.gas_factor) : 1);
+const gasInM3 = (entry) => isGas(entry) && gasFactor(entry) === 1;
+/** Formatter of the consumption of a supply: kWh, or m³ for gas in m³. */
+const quantityFormat = (entry, f) => (gasInM3(entry) ? f.m3 : f.kwh);
+/** Label of the unit of the consumption (the "kwh" unit of the cards is m³ for gas in m³). */
+const quantityUnit = (entry) => (gasInM3(entry) ? "m3" : "kwh");
+/** Smc of a gas consumption read from the statistic (in m³ or kWh): prices and costs are per Smc. */
+const gasSmc = (entry, quantity) => quantity / gasFactor(entry);
 // Euro per year of a periodic cost, as computed by the integration (``yearly``, without the percentages; null for
 // the costs per kWh and for the percentages).
 const yearlyOf = (cost) => (cost.yearly === null || cost.yearly === undefined ? null : Number(cost.yearly));
@@ -252,8 +280,12 @@ const percentRate = (entry) => percentCosts(entry).reduce((a, c) => a + Number(c
 const bandHourPrice = (entry, band) =>
   entry.hour_prices?.[band] ??
   ((entry.prices?.[band] ?? 0) + perKwhExtra(entry)) * (1 + percentRate(entry)) + perKwhExtra(entry, true);
-/** Cost of the consumption as parts of a series: the kWh of each band times the price of its hours. */
-const costParts = (entry) => ["f1", "f2", "f3"].map((band) => ({ id: entry.statistics[band], factor: bandHourPrice(entry, band) }));
+/** Cost of the consumption as parts of a series: the kWh of each band times the price of its hours; for gas, the
+ * volume times the price of a Smc (the same for every band). */
+const costParts = (entry) =>
+  isGas(entry)
+    ? [{ id: entry.statistics.consumo, factor: bandHourPrice(entry, "f1") / gasFactor(entry) }]
+    : ["f1", "f2", "f3"].map((band) => ({ id: entry.statistics[band], factor: bandHourPrice(entry, band) }));
 /** What the percentages add to a cost: 1 + their sum, 1 for the costs excluded from them. */
 const percentFactor = (entry, cost) => (cost.exempt ? 1 : 1 + percentRate(entry));
 
@@ -371,6 +403,7 @@ const fmt = (lang) => {
   const date = (value, options) => new Intl.DateTimeFormat(locale, options).format(value);
   return {
     kwh: (v) => `${number(v < 1 ? 3 : v < 10 ? 2 : v < 100 ? 1 : 0).format(v)} kWh`,
+    m3: (v) => `${number(v < 1 ? 3 : v < 10 ? 2 : v < 100 ? 1 : 0).format(v)} m³`,
     eur: (v) => euro.format(v),
     number: (v) => number(3).format(v),
     percent: (v) => new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 4 }).format(v / 100),
@@ -408,8 +441,12 @@ async function getInfo(hass, maxAge = INFO_MAX_AGE) {
   return promise;
 }
 
-const pickEntry = (info, entryId) =>
-  (info.entries || []).find((e) => e.entry_id === entryId) || (info.entries || [])[0] || null;
+/** The entry of a card: the configured one. Without it (the cards are added without one) the first electricity entry,
+ * so that a card already on a dashboard does not switch to a gas entry created before; then any. */
+const pickEntry = (info, entryId) => {
+  const entries = info.entries || [];
+  return entries.find((e) => e.entry_id === entryId) || entries.find((e) => !isGas(e)) || entries[0] || null;
+};
 
 /** Every statistic of a supply: what is read for a period serves all the views and units of the cards. */
 function statisticIds(entry) {
@@ -514,6 +551,7 @@ async function fetchChanges(hass, ids, range) {
  */
 function buildSeries(entry, view, unit, lang) {
   const s = entry.statistics;
+  if (isGas(entry)) view = "total"; // no bands, no categories
   if (view === "categories") {
     return entry.categories.map((c, i) => ({ key: c.key, name: categoryName(lang, c), color: i, parts: [{ id: c.statistic_id, factor: 1 }] }));
   }
@@ -919,18 +957,19 @@ class PlenitudeConsumptionCard extends PlenitudeBase {
   }
 
   _effective(entry) {
-    // Categories exist per day: not in the day view, and only in kWh.
-    let view = this._view;
+    // Categories exist per day: not in the day view, and only in kWh. Gas has the total only, one value per day.
+    let view = isGas(entry) ? "total" : this._view;
     let unit = this._unit;
     if (!entry?.prices && unit === "eur") unit = "kwh";
     if (view === "categories") unit = "kwh";
-    return { view, unit, categoriesBlocked: view === "categories" && this._period === "day" };
+    const daily = (view === "categories" || isGas(entry)) && this._period === "day";
+    return { view, unit, categoriesBlocked: daily, blockedNote: isGas(entry) ? "gas_daily" : "categories_daily" };
   }
 
   async _fetch(entry) {
     if (!this._anchor) this._anchor = entry.last_day ? parseDay(entry.last_day) : addDays(new Date(), -2);
     const range = periodRange(this._period, this._anchor);
-    const { view, unit, categoriesBlocked } = this._effective(entry);
+    const { view, unit, categoriesBlocked, blockedNote } = this._effective(entry);
     const series = categoriesBlocked ? [] : buildSeries(entry, view, unit, this._lang);
     // Every statistic of the period at once (one request, then the cache): views and units switch at once.
     const changes = await getChanges(this._hass, entry, range);
@@ -942,7 +981,7 @@ class PlenitudeConsumptionCard extends PlenitudeBase {
       if (view === "total") values[0].name = tr(this._lang, "usage_cost");
       values.unshift({ key: "fixed", name: tr(this._lang, "fixed_costs"), color: FIXED_COLOR, parts: [], values: fixed, total: fixedTotal });
     }
-    return { range, series: values, changes, view, unit, categoriesBlocked, fixedTotal };
+    return { range, series: values, changes, view, unit, categoriesBlocked, blockedNote, fixedTotal };
   }
 
   _go(direction) {
@@ -953,7 +992,7 @@ class PlenitudeConsumptionCard extends PlenitudeBase {
   _render() {
     const lang = this._lang;
     const f = fmt(lang);
-    const title = this._config?.title || tr(lang, "default_title");
+    const title = this._config?.title || tr(lang, isGas(this._entry) ? "default_title_gas" : "default_title");
     if (!this._config) return;
     if (!this._data && !this._error) {
       const missing = this._entry === null;
@@ -969,7 +1008,7 @@ class PlenitudeConsumptionCard extends PlenitudeBase {
       this._shell([el("h2", { text: title }), el("p", { class: "note", text: tr(lang, "not_configured") })]);
       return;
     }
-    const { range, series, changes, view, unit, categoriesBlocked } = this._data;
+    const { range, series, changes, view, unit, categoriesBlocked, blockedNote } = this._data;
     const start = range.start;
     const subtitle = {
       day: () => f.dayLong(start),
@@ -1005,7 +1044,10 @@ class PlenitudeConsumptionCard extends PlenitudeBase {
         text: tr(lang, "latest"),
       }),
     ]);
-    const viewButtons = el(
+    const fq = quantityFormat(entry, f);
+    const viewButtons = isGas(entry)
+      ? null
+      : el(
       "div",
       { class: "group", role: "group", "aria-label": tr(lang, "view_label") },
       VIEWS.map((v) =>
@@ -1020,7 +1062,7 @@ class PlenitudeConsumptionCard extends PlenitudeBase {
       { class: "group", role: "group", "aria-label": tr(lang, "unit_label") },
       ["kwh", "eur"].map((u) =>
         this._toolbarButton(
-          tr(lang, u),
+          tr(lang, u === "kwh" ? quantityUnit(entry) : u),
           unit === u,
           () => {
             this._unit = u;
@@ -1033,9 +1075,9 @@ class PlenitudeConsumptionCard extends PlenitudeBase {
     );
 
     const summary = el("div", { class: "summary" }, [
-      el("span", { class: "big", text: hasAny(entry.statistics.consumo) ? (unit === "eur" && eurTotal !== null ? f.eur(eurTotal) : f.kwh(kwhTotal)) : tr(lang, "no_data") }),
+      el("span", { class: "big", text: hasAny(entry.statistics.consumo) ? (unit === "eur" && eurTotal !== null ? f.eur(eurTotal) : fq(kwhTotal)) : tr(lang, "no_data") }),
       hasAny(entry.statistics.consumo) && eurTotal !== null
-        ? el("span", { class: "second", text: unit === "eur" ? f.kwh(kwhTotal) : f.eur(eurTotal) })
+        ? el("span", { class: "second", text: unit === "eur" ? fq(kwhTotal) : f.eur(eurTotal) })
         : null,
       hasAny(entry.statistics.consumo) && eurTotal !== null && fixedTotal > 0
         ? el("span", { class: "second", text: tr(lang, "with_fixed", { x: f.eur(fixedTotal) }) })
@@ -1050,9 +1092,9 @@ class PlenitudeConsumptionCard extends PlenitudeBase {
     ];
 
     if (categoriesBlocked) {
-      children.push(el("p", { class: "note", text: tr(lang, "categories_daily") }));
+      children.push(el("p", { class: "note", text: tr(lang, blockedNote) }));
     } else {
-      const format = unit === "eur" ? f.eur : f.kwh;
+      const format = unit === "eur" ? f.eur : fq;
       if (series.length > 1) {
         children.push(
           el(
@@ -1200,7 +1242,10 @@ class PlenitudeBillingCard extends PlenitudeBase {
   async _fetch(entry) {
     if (!this._config.start_date) return { missingStart: true };
     const today = startOfDay(new Date());
-    const period = billingPeriod(parseDay(this._config.start_date), this._config.months, today, this._offset);
+    // Gas comes about a month late: the "current" period is the one of its last data, not an empty one.
+    const lastDay = isGas(entry) && entry.last_day ? parseDay(entry.last_day) : null;
+    const reference = lastDay && lastDay < today ? lastDay : today;
+    const period = billingPeriod(parseDay(this._config.start_date), this._config.months, reference, this._offset);
     const range = { start: period.start, end: period.end, stat: "day", buckets: dayBuckets(period.start, period.end) };
     const changes = await getChanges(this._hass, entry, range);
     return { period, range, changes, isCurrent: this._offset === 0 };
@@ -1230,6 +1275,8 @@ class PlenitudeBillingCard extends PlenitudeBase {
     }
     const { period, range, changes, isCurrent } = this._data;
     const s = entry.statistics;
+    const gas = isGas(entry);
+    const fq = quantityFormat(entry, f);
     const kwhDaily = changes[s.consumo];
     const sum = sumValues;
     const kwh = sum(kwhDaily);
@@ -1257,7 +1304,7 @@ class PlenitudeBillingCard extends PlenitudeBase {
     ]);
 
     const tiles = el("div", { class: "tiles" }, [
-      el("div", { class: "tile" }, [el("div", { class: "label", text: `${tr(lang, "consumption")}${isCurrent ? ` ${tr(lang, "so_far")}` : ""}` }), el("div", { class: "value", text: dataDays ? f.kwh(kwh) : "–" })]),
+      el("div", { class: "tile" }, [el("div", { class: "label", text: `${tr(lang, "consumption")}${isCurrent ? ` ${tr(lang, "so_far")}` : ""}` }), el("div", { class: "value", text: dataDays ? fq(kwh) : "–" })]),
       eur !== null
         ? el("div", { class: "tile" }, [
             el("div", { class: "label", text: `${tr(lang, "cost")}${isCurrent ? ` ${tr(lang, "so_far")}` : ""}` }),
@@ -1285,18 +1332,18 @@ class PlenitudeBillingCard extends PlenitudeBase {
         children.push(
           el("p", { class: "note" }, [
             `${tr(lang, "estimate")}: `,
-            el("b", { text: `≈ ${f.kwh(projectedKwh)}${projectedEur !== null ? ` · ≈ ${f.eur(projectedEur)}` : ""}` }),
+            el("b", { text: `≈ ${fq(projectedKwh)}${projectedEur !== null ? ` · ≈ ${f.eur(projectedEur)}` : ""}` }),
             ` (${tr(lang, "estimate_note")})`,
           ]),
         );
       }
     }
 
-    // Bands: one whole split into parts (thin segmented bar) plus a legend with kWh and EUR.
+    // Bands: one whole split into parts (thin segmented bar) plus a legend with kWh and EUR. Gas: the total only.
     const bands = buildSeries(entry, "bands", "kwh", lang);
     const bandValues = seriesValues(bands, changes, periodDays);
     const bandCosts = entry.prices ? seriesValues(buildSeries(entry, "bands", "eur", lang), changes, periodDays) : null;
-    if (kwh > 0) {
+    if (kwh > 0 && !gas) {
       const bar = el("div", { class: "segbar", role: "img", "aria-label": bandValues.map((b) => `${b.name} ${Math.round((100 * b.total) / kwh)}%`).join(", ") });
       for (const b of bandValues) if (b.total > 0) bar.append(el("div", { style: `flex:${b.total};background:${this._colors[b.color]}` }));
       children.push(bar);
@@ -1318,13 +1365,13 @@ class PlenitudeBillingCard extends PlenitudeBase {
     if (eur !== null && dataDays && (entry.costs || []).length) {
       const kind = (c) => {
         if (c.kind === "percent") return f.percent(Number(c.amount));
-        let text = tr(lang, `kind_${c.kind}`) + (c.kind === "per_kw_monthly" && c.power ? `, ${f.number(c.power)} kW` : "");
+        let text = tr(lang, gas && c.kind === "per_kwh" ? "kind_per_smc" : `kind_${c.kind}`) + (c.kind === "per_kw_monthly" && c.power ? `, ${f.number(c.power)} kW` : "");
         if (c.exempt && percentCosts(entry).length) text += `, ${tr(lang, "exempt")}`;
         return text;
       };
       const fixedOf = (items, withPercent) => billingFixed(entry, period, this._config.months, items, withPercent);
-      const rows = costBreakdown(entry, usageEur, kwh, fixedOf).map((r) =>
-        r.cost ? [r.cost.name, kind(r.cost), r.value] : [tr(lang, "energy_cost"), null, r.value],
+      const rows = costBreakdown(entry, usageEur, gas ? gasSmc(entry, kwh) : kwh, fixedOf).map((r) =>
+        r.cost ? [r.cost.name, kind(r.cost), r.value] : [tr(lang, gas ? "gas_cost" : "energy_cost"), null, r.value],
       );
       const line = ([name, kindText, value]) =>
         el("tr", {}, [el("td", {}, [name, kindText ? el("span", { class: "kind", text: ` · ${kindText}` }) : null]), el("td", { text: f.eur(value) })]);
@@ -1343,12 +1390,13 @@ class PlenitudeBillingCard extends PlenitudeBase {
     const chartBox = el("div", { class: `chart${this._loading ? " loading" : ""}` });
     const when = (i) => f.dayShort(new Date(range.buckets[i].start));
     if (this._showTable) {
-      const head = el("tr", {}, [el("th", { text: tr(lang, "when") }), ...bandValues.map((b) => el("th", { text: b.name })), el("th", { text: tr(lang, "total") }), s.costo ? el("th", { text: tr(lang, "cost") }) : null]);
+      const columns = gas ? [] : bandValues;
+      const head = el("tr", {}, [el("th", { text: tr(lang, "when") }), ...columns.map((b) => el("th", { text: b.name })), el("th", { text: tr(lang, gas ? "consumption" : "total") }), s.costo ? el("th", { text: tr(lang, "cost") }) : null]);
       const rows = range.buckets.map((_, i) =>
         el("tr", {}, [
           el("td", { text: when(i) }),
-          ...bandValues.map((b) => el("td", { text: b.values[i] === null ? "–" : f.kwh(b.values[i]) })),
-          el("td", { text: kwhDaily[i] === null ? "–" : f.kwh(kwhDaily[i]) }),
+          ...columns.map((b) => el("td", { text: b.values[i] === null ? "–" : fq(b.values[i]) })),
+          el("td", { text: kwhDaily[i] === null ? "–" : fq(kwhDaily[i]) }),
           s.costo ? el("td", { text: costOfDay(i) === null ? "–" : f.eur(costOfDay(i)) }) : null,
         ]),
       );
@@ -1373,11 +1421,11 @@ class PlenitudeBillingCard extends PlenitudeBase {
                 rows.push(el("div", { text: tr(lang, "no_data") }));
                 return rows;
               }
-              for (const b of [...bandValues].reverse()) {
+              for (const b of gas ? [] : [...bandValues].reverse()) {
                 if (b.values[index] === null) continue;
-                rows.push(el("div", { class: "row" }, [el("span", { class: "line", style: `background:${this._colors[b.color]}` }), el("b", { text: f.kwh(b.values[index]) }), b.name]));
+                rows.push(el("div", { class: "row" }, [el("span", { class: "line", style: `background:${this._colors[b.color]}` }), el("b", { text: fq(b.values[index]) }), b.name]));
               }
-              rows.push(el("div", { class: "row sum" }, [el("b", { text: f.kwh(kwhDaily[index]) }), s.costo && costOfDay(index) !== null ? `· ${f.eur(costOfDay(index))}` : tr(lang, "total")]));
+              rows.push(el("div", { class: "row sum" }, [el("b", { text: fq(kwhDaily[index]) }), s.costo && costOfDay(index) !== null ? `· ${f.eur(costOfDay(index))}` : tr(lang, "total")]));
               return rows;
             }),
           onLeave: () => this._hideTooltip(chartBox),
@@ -1387,7 +1435,7 @@ class PlenitudeBillingCard extends PlenitudeBase {
     children.push(chartBox);
     children.push(
       el("div", { class: "footer" }, [
-        eur !== null ? el("span", { class: "note", text: tr(lang, "cost_note") }) : el("span"),
+        eur !== null ? el("span", { class: "note", text: tr(lang, gas ? "cost_note_gas" : "cost_note") }) : el("span"),
         el("button", {
           onclick: () => {
             this._showTable = !this._showTable;

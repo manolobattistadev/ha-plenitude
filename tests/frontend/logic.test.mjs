@@ -398,3 +398,49 @@ test("without the polyfill the cards wait for the frontend's root element", asyn
   await new Promise((resolve) => setImmediate(resolve));
   assert.ok(CARD_TYPES.every((t) => native.get(t)));
 });
+
+test("gas: the total only, in m³, and its cost at the price of a Smc", () => {
+  const entry = {
+    commodity: "gas",
+    statistics: { consumo: "gas_consumo", f1: null, f2: null, f3: null, costo: "gas_costo" },
+    prices: { f1: 1.2, f2: 1.2, f3: 1.2 },
+    hour_prices: { f1: 1.32, f2: 1.32, f3: 1.32 },
+    categories: [],
+    costs: [],
+  };
+  for (const view of ["total", "bands", "categories"]) {
+    const series = buildSeries(entry, view, "kwh", "it");
+    assert.equal(series.length, 1);
+    assert.deepEqual(JSON.parse(JSON.stringify(series[0].parts)), [{ id: "gas_consumo", factor: 1 }]);
+  }
+  const cost = buildSeries(entry, "bands", "eur", "it");
+  assert.deepEqual(JSON.parse(JSON.stringify(cost[0].parts)), [{ id: "gas_consumo", factor: 1.32 }]);
+  const [values] = seriesValues(cost, { gas_consumo: [1, null, 2] }, 3);
+  assert.deepEqual(JSON.parse(JSON.stringify(values.values)), [1.32, null, 2.64]);
+  assert.deepEqual(JSON.parse(JSON.stringify(statisticIds(entry))), ["gas_consumo"]);
+});
+
+test("gas in kWh: the cost is the kWh divided by the PCS, times the price of a Smc", () => {
+  const entry = {
+    commodity: "gas",
+    gas_factor: 10,
+    statistics: { consumo: "gas_consumo", f1: null, f2: null, f3: null, costo: "gas_costo" },
+    prices: { f1: 1.2, f2: 1.2, f3: 1.2 },
+    hour_prices: { f1: 1.2, f2: 1.2, f3: 1.2 },
+    categories: [],
+    costs: [],
+  };
+  const [cost] = seriesValues(buildSeries(entry, "total", "eur", "it"), { gas_consumo: [100] }, 1);
+  assert.ok(Math.abs(cost.values[0] - 12) < 1e-9); // 100 kWh = 10 Smc
+});
+
+test("a card without an entry shows the first electricity entry, also after a gas one", () => {
+  const pickEntry = vm.runInContext("pickEntry", sandbox);
+  const gas = { entry_id: "gas", commodity: "gas" };
+  const power = { entry_id: "power", commodity: "luce" };
+  assert.equal(pickEntry({ entries: [gas, power] }, undefined), power);
+  assert.equal(pickEntry({ entries: [gas, power] }, "gas"), gas);
+  assert.equal(pickEntry({ entries: [gas, power] }, "removed"), power);
+  assert.equal(pickEntry({ entries: [gas] }, undefined), gas); // a gas-only account
+  assert.equal(pickEntry({ entries: [] }, undefined), null);
+});
