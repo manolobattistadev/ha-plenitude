@@ -295,15 +295,28 @@ class GasCoordinator(PlenitudeCoordinator):
         await self._written()
 
     def _event_data(self, data: PlenitudeData) -> tuple[str, dict[str, Any]] | None:
-        """Gas is news once a month: the mark is the last month with a reading."""
-        if data.last_month is None:
+        """Gas is news once a month: the mark is the last month before the current one with a reading.
+
+        As in the statistics (``gas_series``), a value of the current month is not a reading of a whole month: some
+        real days of December, or a self-reading, must not announce December before November is read, or November
+        would never be announced. The consumption is that month's, in the unit of the statistic.
+        """
+        today = dt_util.now(ROME).date()
+        current = (today.year, today.month)
+        read = read_months({month: value for month, value in self._stored_months().items() if month < current})
+        if not read:
             return None
-        return data.last_month.isoformat()[:7], {
-            "last_month": data.last_month.isoformat()[:7],
+        month = max(read)
+        series = gas_series(self._stored_months(), self._stored_days(), today)
+        volume = sum(value for day, value in series.items() if (day.year, day.month) == month)
+        mark = f"{month[0]:04d}-{month[1]:02d}"
+        unit = UnitOfEnergy.KILO_WATT_HOUR if self.gas_factor != 1.0 else UnitOfVolume.CUBIC_METERS
+        return mark, {
+            "last_month": mark,
             "last_day": data.last_day.isoformat() if data.last_day else None,
-            "consumption": data.last_month_volume,
-            "unit": UnitOfVolume.CUBIC_METERS,
-            "cost": data.last_month_cost,
+            "consumption": round(volume * self.gas_factor, 3),
+            "unit": unit,
+            "cost": round(volume * self.smc_price, 2) if self.has_cost else None,
         }
 
     def _gas_summary(self, series: dict[date, float]) -> PlenitudeData:

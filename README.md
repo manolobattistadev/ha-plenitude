@@ -233,10 +233,11 @@ data, since gas comes about a month late.
 
 ## Automations
 When a sync brings newer data the integration fires the event `plenitude_new_data`: for electricity when a new day
-arrives, for gas when a new month is read. It is not fired by the first import, nor again after a restart. Data of the
-event: `entry_id`, `title`, `commodity` (`luce` or `gas`), `last_day`, for gas `last_month` (`YYYY-MM`), `consumption`
-with its `unit` (kWh, or m³ for gas: of the day for electricity, of the month for gas) and `cost` (`null` without
-prices or costs).
+arrives, for gas when a new month is read (a month before the current one: real days or a self-reading of the current
+month are not announced). It is not fired by the first import, nor again after a restart. Data of the event: `entry_id`,
+`title`, `commodity` (`luce` or `gas`), `last_day`, for gas `last_month` (`YYYY-MM`), `consumption` with its `unit`
+(kWh; for gas m³, or kWh when the gas is set in kWh: of the day for electricity, of the month for gas) and `cost`
+(`null` without prices or costs).
 
 ```yaml
 triggers:
