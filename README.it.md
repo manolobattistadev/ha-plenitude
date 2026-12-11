@@ -232,7 +232,7 @@ periodo degli ultimi dati, perché il gas arriva circa un mese dopo.
 
 ## Automazioni
 Quando un aggiornamento porta dati più recenti l'integrazione lancia l'evento `plenitude_new_data`: per la luce quando
-arriva un giorno nuovo, per il gas quando viene letto un mese nuovo (un mese precedente quello in corso: i giorni reali
+arriva un giorno nuovo con tutte le sue ore (un giorno dato in parte viene annunciato quando è completo), per il gas quando viene letto un mese nuovo (un mese precedente quello in corso: i giorni reali
 o un'autolettura del mese in corso non vengono annunciati). Non lo lancia il primo import, né di nuovo dopo un riavvio.
 Dati dell'evento: `entry_id`, `title`, `commodity` (`luce` o `gas`), `last_day`, per il gas `last_month` (`AAAA-MM`),
 `consumption` con la sua `unit` (kWh; per il gas m³, o kWh se il gas è impostato in kWh: del giorno per la luce, del

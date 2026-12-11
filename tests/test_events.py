@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant
@@ -21,7 +22,7 @@ from custom_components.plenitude.const import (
 
 from .conftest import KWH_PER_HOUR, FakePortal
 from .test_gas import GasPortal, gas_portal, setup_gas  # noqa: F401 (fixture)
-from .test_sync import days, setup
+from .test_sync import ProvisionalDays, days, setup
 
 
 async def test_electricity_new_day(recorder_mock, hass: HomeAssistant, freezer, fake_client: FakePortal) -> None:
@@ -126,3 +127,40 @@ async def test_gas_current_month_is_not_news(
     data = events[0].data
     assert data["last_month"] == "2026-11" and data["unit"] == "kWh"
     assert data["consumption"] == pytest.approx(300.0)
+
+
+async def test_electricity_day_given_in_part(recorder_mock, hass: HomeAssistant, freezer) -> None:
+    """A day given in part is announced once complete, with its whole consumption, and only once."""
+    portal = FakePortal(days=days(date(2026, 11, 1), date(2026, 11, 20)))
+    partial: dict[date, int] = {}
+    events = async_capture_events(hass, EVENT_NEW_DATA)
+    with (
+        patch("custom_components.plenitude.coordinator.PlenitudeClient", lambda s: ProvisionalDays(portal, partial)),
+        patch("custom_components.plenitude.coordinator.REQUEST_PAUSE", 0),
+    ):
+        freezer.move_to(datetime(2026, 11, 22, 12, tzinfo=ROME))
+        entry = await setup(hass, {PRICE_MODE: "single", "price": 0.2})
+
+        # 23 November: the 21st arrives with 18 hours of 24, not announced yet.
+        portal.days.add(date(2026, 11, 21))
+        partial[date(2026, 11, 21)] = 18
+        freezer.move_to(datetime(2026, 11, 23, 12, tzinfo=ROME))
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+        assert entry.runtime_data.data.last_day == date(2026, 11, 21)  # the sensors show it as it is
+        assert events == []
+
+        # 24 November: the 21st is complete.
+        partial.clear()
+        freezer.move_to(datetime(2026, 11, 24, 12, tzinfo=ROME))
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+        assert [event.data["last_day"] for event in events] == ["2026-11-21"]
+        assert events[0].data["consumption"] == pytest.approx(24 * KWH_PER_HOUR)
+
+        # 25 November: nothing new, then a restart: no event again.
+        freezer.move_to(datetime(2026, 11, 25, 12, tzinfo=ROME))
+        await entry.runtime_data.async_refresh()
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert len(events) == 1

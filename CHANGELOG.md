@@ -20,7 +20,8 @@ All notable changes to this project are listed here. The format follows
   consumption, unit and cost, for automations (for example a notification when the gas reading arrives). Not fired by
   the first import, nor again after a restart: the last data announced is kept in the storage of the entry. For gas the
   month is the last one before the current month with a reading, as in the statistics, and the unit follows the
-  statistic (m³, or kWh with the gas in kWh).
+  statistic (m³, or kWh with the gas in kWh). For electricity the day must have all its hours: a day given in part
+  (provisional data) is announced once complete, with its whole consumption.
 
 ### Changed
 - Configuration: the supplies that are not offered (no consumption analysis, for example a new gas supply without a

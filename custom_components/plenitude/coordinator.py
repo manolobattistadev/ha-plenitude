@@ -107,6 +107,8 @@ class PlenitudeData:
     last_day: date | None = None
     last_day_kwh: float | None = None
     last_day_cost: float | None = None
+    # Electricity: the hours with data of the last day; a day given in part (provisional data) has fewer.
+    last_day_hours: int | None = None
     # Gas: the last month with a reading (its first day), its volume in m³ (Smc) and its cost.
     last_month: date | None = None
     last_month_volume: float | None = None
@@ -524,8 +526,13 @@ class PlenitudeCoordinator(DataUpdateCoordinator[PlenitudeData]):
                 self._report_refused()
 
     def _event_data(self, data: PlenitudeData) -> tuple[str, dict[str, Any]] | None:
-        """What the event says about ``data``, and the mark of its newest data (None without data)."""
+        """What the event says about ``data``, and the mark of its newest data (None without data).
+
+        A day given in part (provisional data) is not announced yet: it is once complete, with its whole consumption.
+        """
         if data.last_day is None:
+            return None
+        if data.last_day_hours is not None and data.last_day_hours < _day_hours(data.last_day):
             return None
         return data.last_day.isoformat(), {
             "last_day": data.last_day.isoformat(),
@@ -814,4 +821,5 @@ class PlenitudeCoordinator(DataUpdateCoordinator[PlenitudeData]):
             last_day=day,
             last_day_kwh=round(sum(hours.values()), 3),
             last_day_cost=round(cost, 2) if cost is not None else None,
+            last_day_hours=len(hours),
         )
